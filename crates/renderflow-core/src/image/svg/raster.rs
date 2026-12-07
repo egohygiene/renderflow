@@ -22,8 +22,8 @@ pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
     settings.validate()?;
     let document = parse_document(bytes)?;
     let root=inspect_document(&document)?;
-    let reference=geometry_reference(&root);
-    validate_renderer_transforms(document.root_element(),[1.0,0.0,0.0,1.0,0.0,0.0],tiny_skia::Transform::default(),reference)?;
+    let axes=geometry_axes(&root);
+    validate_renderer_transforms(document.root_element(),[1.0,0.0,0.0,1.0,0.0,0.0],tiny_skia::Transform::default(),axes)?;
     for node in document.descendants().filter(roxmltree::Node::is_element) {
         ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "linearGradient" | "radialGradient" | "stop")
             && node.attribute("clip-path").is_none(),
@@ -130,18 +130,21 @@ pub fn validate_output(bytes:&[u8],settings:&RasterSettings)->Result<()> {
     Ok(())
 }
 
-fn geometry_reference(root:&RootGeometry)->f64 {
-    root.view_box.map(|value|value[2].min(value[3]))
-        .or_else(||root.width.zip(root.height).map(|(width,height)|width.min(height))).unwrap_or(1.0)
+fn geometry_axes(root:&RootGeometry)->[f64;2] {
+    root.view_box.map(|value|[value[2],value[3]])
+        .or_else(||root.width.zip(root.height).map(|(width,height)|[width,height])).unwrap_or([1.0,1.0])
 }
-fn validate_renderer_transforms(node:roxmltree::Node<'_,'_>,parent:[f64;6],parent_actual:tiny_skia::Transform,reference:f64)->Result<()> {
+fn geometry_reference(root:&RootGeometry)->f64 {
+    let axes=geometry_axes(root);axes[0].min(axes[1])
+}
+fn validate_renderer_transforms(node:roxmltree::Node<'_,'_>,parent:[f64;6],parent_actual:tiny_skia::Transform,axes:[f64;2])->Result<()> {
     let local=if let Some(value)=node.attribute("transform") {
         let value=value.parse::<svgtypes::Transform>().context("svg.raster.transform: cannot compose transform list")?;
         [value.a,value.b,value.c,value.d,value.e,value.f]
     }else{[1.0,0.0,0.0,1.0,0.0,0.0]};
     let local_actual=tiny_skia::Transform::from_row(local[0] as f32,local[1] as f32,local[2] as f32,
         local[3] as f32,local[4] as f32,local[5] as f32);
-    validate_renderer_transform(local,local_actual,reference)?;
+    validate_renderer_transform(local,local_actual,axes)?;
     // Match SVG's parent * local affine composition, observing the provider's
     // f32 concatenation as well as the original f64 intent. A nested pair can
     // lose translation even when both local transforms round-trip exactly.
@@ -154,13 +157,16 @@ fn validate_renderer_transforms(node:roxmltree::Node<'_,'_>,parent:[f64;6],paren
         parent[1]*local[4]+parent[3]*local[5]+parent[5],
     ];
     let combined_actual=parent_actual.pre_concat(local_actual);
-    validate_renderer_transform(combined,combined_actual,reference)?;
+    validate_renderer_transform(combined,combined_actual,axes)?;
     for child in node.children().filter(roxmltree::Node::is_element) {
-        validate_renderer_transforms(child,combined,combined_actual,reference)?;
+        validate_renderer_transforms(child,combined,combined_actual,axes)?;
     }
     Ok(())
 }
-fn validate_renderer_transform(value:[f64;6],transform:tiny_skia::Transform,reference:f64)->Result<()> {
+fn validate_renderer_transform(value:[f64;6],transform:tiny_skia::Transform,axes:[f64;2])->Result<()> {
+    let reference=axes[0].min(axes[1]);
+    renderer_arithmetic_budget(&[value[4]],axes[0])?;
+    renderer_arithmetic_budget(&[value[5]],axes[1])?;
     ensure!(value.into_iter().all(|number|number.is_finite()&&number.abs()<=10_000_000.0),
         "svg.raster.transform: composed transform exceeds renderer profile bounds");
     ensure!(transform.is_valid(),"svg.raster.transform: composed transform cannot be retained by the pinned f32 renderer");
@@ -181,8 +187,9 @@ fn validate_renderer_transform(value:[f64;6],transform:tiny_skia::Transform,refe
 }
 
 fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeometry)->Result<()> {
-    if let Some(view_box)=root.view_box { renderer_box(view_box)?; }
-    if let (Some(width),Some(height))=(root.width,root.height) { renderer_box([0.0,0.0,width,height])?; }
+    let axes=geometry_axes(root);
+    if let Some(view_box)=root.view_box { renderer_box(view_box,axes)?; }
+    if let (Some(width),Some(height))=(root.width,root.height) { renderer_box([0.0,0.0,width,height],[width,height])?; }
     let reference=geometry_reference(root);
     let mut points=std::collections::BTreeMap::new();
     for node in document.descendants().filter(roxmltree::Node::is_element) {
@@ -191,12 +198,12 @@ fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeomet
                 .unwrap_or(Ok(default))
         };
         match node.tag_name().name() {
-            "rect"=>renderer_box([number("x",0.0)?,number("y",0.0)?,number("width",0.0)?,number("height",0.0)?])?,
-            "circle"=>{let radius=number("r",0.0)?;renderer_box([number("cx",0.0)?-radius,number("cy",0.0)?-radius,2.0*radius,2.0*radius])?;}
-            "ellipse"=>{let rx=number("rx",0.0)?;let ry=number("ry",0.0)?;renderer_box([number("cx",0.0)?-rx,number("cy",0.0)?-ry,2.0*rx,2.0*ry])?;}
+            "rect"=>renderer_box([number("x",0.0)?,number("y",0.0)?,number("width",0.0)?,number("height",0.0)?],axes)?,
+            "circle"=>{let radius=number("r",0.0)?;renderer_box([number("cx",0.0)?-radius,number("cy",0.0)?-radius,2.0*radius,2.0*radius],axes)?;}
+            "ellipse"=>{let rx=number("rx",0.0)?;let ry=number("ry",0.0)?;renderer_box([number("cx",0.0)?-rx,number("cy",0.0)?-ry,2.0*rx,2.0*ry],axes)?;}
             "line"=>{
-                renderer_point((number("x1",0.0)?,number("y1",0.0)?),reference,&mut points)?;
-                renderer_point((number("x2",0.0)?,number("y2",0.0)?),reference,&mut points)?;
+                renderer_point((number("x1",0.0)?,number("y1",0.0)?),reference,axes,&mut points)?;
+                renderer_point((number("x2",0.0)?,number("y2",0.0)?),reference,axes,&mut points)?;
             }
             "path"=>if let Some(data)=node.attribute("d") {
                 use svgtypes::SimplePathSegment;
@@ -204,15 +211,15 @@ fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeomet
                 for part in svgtypes::SimplifyingPathParser::from(data) {
                     count+=1;ensure!(count<=65_536,"svg.raster.path: simplified path exceeds its bound");
                     match part.context("svg.raster.path: cannot simplify source geometry")? {
-                        SimplePathSegment::MoveTo{x,y}|SimplePathSegment::LineTo{x,y}=>renderer_point((x,y),reference,&mut points)?,
+                        SimplePathSegment::MoveTo{x,y}|SimplePathSegment::LineTo{x,y}=>renderer_point((x,y),reference,axes,&mut points)?,
                         SimplePathSegment::CurveTo{x1,y1,x2,y2,x,y}=>{
-                            renderer_point((x1,y1),reference,&mut points)?;
-                            renderer_point((x2,y2),reference,&mut points)?;
-                            renderer_point((x,y),reference,&mut points)?;
+                            renderer_point((x1,y1),reference,axes,&mut points)?;
+                            renderer_point((x2,y2),reference,axes,&mut points)?;
+                            renderer_point((x,y),reference,axes,&mut points)?;
                         }
                         SimplePathSegment::Quadratic{x1,y1,x,y}=>{
-                            renderer_point((x1,y1),reference,&mut points)?;
-                            renderer_point((x,y),reference,&mut points)?;
+                            renderer_point((x1,y1),reference,axes,&mut points)?;
+                            renderer_point((x,y),reference,axes,&mut points)?;
                         }
                         SimplePathSegment::ClosePath=>{}
                     }
@@ -220,15 +227,17 @@ fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeomet
             },
             "polyline"|"polygon"=>if let Some(data)=node.attribute("points") {
                 let numbers=svgtypes::NumberListParser::from(data).collect::<std::result::Result<Vec<_>,_>>()?;
-                for pair in numbers.chunks_exact(2) { renderer_point((pair[0],pair[1]),reference,&mut points)?; }
+                for pair in numbers.chunks_exact(2) { renderer_point((pair[0],pair[1]),reference,axes,&mut points)?; }
             },
             _=>{}
         }
     }
     Ok(())
 }
-fn renderer_box(original:[f64;4])->Result<()> {
+fn renderer_box(original:[f64;4],axes:[f64;2])->Result<()> {
     let [x,y,width,height]=original;
+    renderer_arithmetic_budget(&[x,x+width],axes[0])?;
+    renderer_arithmetic_budget(&[y,y+height],axes[1])?;
     let [left,top,w,h]=original.map(|value|value as f32);
     let right=left+w;let bottom=top+h;
     ensure!(original.iter().all(|value|value.is_finite()) && width>0.0 && height>0.0
@@ -241,8 +250,10 @@ fn renderer_box(original:[f64;4])->Result<()> {
         "svg.raster.precision: source bounds exceed the declared f32 approximation profile");
     Ok(())
 }
-fn renderer_point(point:(f64,f64),reference:f64,points:&mut std::collections::BTreeMap<(u32,u32),(f64,f64)>)->Result<()> {
+fn renderer_point(point:(f64,f64),reference:f64,axes:[f64;2],points:&mut std::collections::BTreeMap<(u32,u32),(f64,f64)>)->Result<()> {
     let (x,y)=point;let converted=(x as f32,y as f32);
+    renderer_arithmetic_budget(&[x],axes[0])?;
+    renderer_arithmetic_budget(&[y],axes[1])?;
     ensure!([x,y].into_iter().all(|value|value.is_finite()&&value.abs()<=10_000_000.0)
         && converted.0.is_finite() && converted.1.is_finite()
         && (f64::from(converted.0)-x).abs()<=reference*0.00001
@@ -254,5 +265,13 @@ fn renderer_point(point:(f64,f64),reference:f64,points:&mut std::collections::BT
         ensure!(previous==point,"svg.raster.precision: distinct source points collapse to one renderer point");
     }
     ensure!(points.len()<=196_608,"svg.raster.precision: excessive simplified geometry");
+    Ok(())
+}
+
+fn renderer_arithmetic_budget(values:&[f64],reference:f64)->Result<()> {
+    let magnitude=values.iter().fold(reference,|largest,value|largest.max(value.abs()));
+    ensure!(magnitude.is_finite() && reference.is_finite() && reference>0.0
+        && 4.0*f64::from(f32::EPSILON)*magnitude<=reference*0.00001,
+        "svg.raster.precision: coordinate magnitude relative to source extent exceeds the f32 arithmetic profile");
     Ok(())
 }

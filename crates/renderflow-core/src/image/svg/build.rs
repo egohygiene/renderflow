@@ -84,7 +84,8 @@ fn filename(value:&str,format:&str)->Result<()> {
     ensure!(value.len() <= 128 && !value.starts_with('.') && value.ends_with(&format!(".{format}"))
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)),
         "svg.output.name: choose a bounded plain filename with the operation's extension");
-    ensure!(!["source.svg","svg-plan.json","svg-run.json","build-plan.json","renderflow-run.json"].contains(&value), "svg.output.name: reserved evidence filename");
+    let folded=value.to_ascii_lowercase();
+    ensure!(!["source.svg","svg-plan.json","svg-run.json","build-plan.json","renderflow-run.json"].contains(&folded.as_str()), "svg.output.name: reserved evidence filename");
     let stem=value.split('.').next().unwrap_or_default().to_ascii_uppercase();
     ensure!(!matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL"|"COM1"|"COM2"|"COM3"|"COM4"|"COM5"|"COM6"|"COM7"|"COM8"|"COM9"|"LPT1"|"LPT2"|"LPT3"|"LPT4"|"LPT5"|"LPT6"|"LPT7"|"LPT8"|"LPT9"),
         "svg.output.name: reserved portable filename");
