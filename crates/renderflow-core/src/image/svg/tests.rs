@@ -250,3 +250,69 @@ fn element_placement_and_indirect_fragment_cycles_are_refused() {
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></svg>"##,
     ] { assert!(parse_document(source.as_bytes()).is_err(),"{source}"); }
 }
+
+#[test]
+fn canonical_config_and_sdk_use_one_frozen_native_build() {
+    use crate::planning::{build,PlanningRequest};
+    let temporary=tempfile::tempdir().unwrap();
+    let root=temporary.path().canonicalize().unwrap();
+    let input=root.join("space ü.svg");fs::write(&input,RED).unwrap();
+    let config=root.join("renderflow.json");
+    let mut spec=serde_json::json!({
+        "schema":"renderflow/v2","sources":[{"id":"source.mark","kind":"artifact","path":"space ü.svg","format":"svg"}],
+        "targets":{"exact":[{"format":"png"}]},"execution":{"svg":{"schema":"renderflow.svg-build/v1",
+            "operation":{"kind":"raster","settings":{"width":20,"height":20}}}},
+        "output":{"bundle_root":"new-output"}
+    });
+    fs::write(&config,serde_json::to_vec(&spec).unwrap()).unwrap();
+    let resolved=build::resolve(PlanningRequest::from_path(&config)).unwrap();
+    assert!(resolved.is_native());assert!(resolved.graph().is_err());
+    let plan_identity=resolved.plan().artifact_forest.as_ref().unwrap().identity.clone();
+    let dry_run=build::execute(resolved,true).unwrap();
+    assert_eq!(dry_run.run_manifest.state,RunState::Planned);
+    assert!(dry_run.run_manifest.artifact_manifest.artifacts.is_empty());
+    assert!(!root.join("new-output").exists());
+    assert_eq!(fs::read(&input).unwrap(),RED);
+    let resolved=build::resolve(PlanningRequest::from_path(&config)).unwrap();
+    // Config is not reloaded during execution of the frozen resolved build.
+    spec["execution"]["svg"]["operation"]["settings"]["width"]=serde_json::json!(1);
+    fs::write(&config,serde_json::to_vec(&spec).unwrap()).unwrap();
+    let result=build::execute(resolved,false).unwrap();
+    assert_eq!(result.run_manifest.state,RunState::Complete);
+    assert_eq!(result.run_manifest.artifact_forest.as_ref().unwrap().identity,plan_identity);
+    assert!(root.join("new-output/renderflow-run.json").is_file());
+    assert!(root.join("new-output/svg-run.json").is_file());
+    let (width,height,_)=pixels(&fs::read(root.join("new-output/output.png")).unwrap());
+    assert_eq!((width,height),(20,20));
+    assert_eq!(fs::read(&input).unwrap(),RED);
+}
+#[test]
+fn native_policy_and_cli_refuse_ignored_controls_or_ambiguous_settings() {
+    use clap::Parser;
+    assert!(crate::cli::Cli::try_parse_from(["renderflow","svg","raster","--input","mark.svg",
+        "--output-directory","out","--width","20","--height","20","--fit","contain"]).is_ok());
+    assert!(crate::cli::Cli::try_parse_from(["renderflow","svg","raster","--input","mark.svg",
+        "--output-directory","out","--fit","mystery"]).is_err());
+    let baseline=serde_json::json!({
+        "schema":"renderflow/v2","sources":[{"id":"mark","path":"mark.svg","format":"svg"}],
+        "targets":{"exact":[{"format":"png"}]},"execution":{"svg":{"schema":"renderflow.svg-build/v1",
+            "operation":{"kind":"raster","settings":{"width":20,"height":20}}}}
+    });
+    assert!(crate::spec::load_spec_str(&baseline.to_string()).is_ok());
+    for mutation in [
+        serde_json::json!({"field":"retry_policy","value":"ignored"}),
+        serde_json::json!({"field":"minimum_fidelity","value":0.9}),
+        serde_json::json!({"field":"reject_loss_classes","value":["lossy"]}),
+        serde_json::json!({"field":"tools","value":{"deny":[super::SVG_TOOL_ID]}}),
+    ] {
+        let mut candidate=baseline.clone();
+        candidate["execution"][mutation["field"].as_str().unwrap()]=mutation["value"].clone();
+        assert!(crate::spec::load_spec_str(&candidate.to_string()).is_err(),"{mutation}");
+    }
+    let mut candidate=baseline.clone();
+    candidate["targets"]["exact"][0]["format"]=serde_json::json!("svg");
+    assert!(crate::spec::load_spec_str(&candidate.to_string()).is_err());
+    candidate=baseline;
+    candidate["execution"]["svg"]["operation"]["settings"]["unexpected"]=serde_json::json!(true);
+    assert!(crate::spec::load_spec_str(&candidate.to_string()).is_err());
+}

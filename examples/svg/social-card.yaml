@@ -25,5 +25,5 @@ execution:
           Title: Generated red rectangle
           Author: Synthetic MIT example
 output:
-  bundle_root: dist/social-card
+  bundle_root: social-card-output
   collision: error

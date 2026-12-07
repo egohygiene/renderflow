@@ -219,6 +219,7 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
     write_new(&held_output,"svg-plan.json",&serde_json::to_vec(&resolved.plan)?)?;
     check(cancellation)?;
     resolved.verify_source(cancellation)?;
+    verify_published(&held_output,&manifest,cancellation)?;
     write_new(&held_output,"svg-run.json",&serde_json::to_vec_pretty(&manifest)?)?;
     Ok(manifest)
 }
@@ -231,4 +232,13 @@ pub(crate) fn write_new(root:&BundleRoot,name:&str,bytes:&[u8])->Result<PathBuf>
     ArtifactStore::persist_new(staged,&path)?;
     root.recheck()?;
     Ok(path)
+}
+
+pub(crate) fn verify_published(root:&BundleRoot,manifest:&RunManifest,cancellation:&ProcessCancellationToken)->Result<()> {
+    let limits=VerificationLimits{max_file_bytes:64*1024*1024,..VerificationLimits::default()};
+    for artifact in &manifest.artifact_manifest.artifacts {
+        files::observe(root,&artifact.locator,ExpectedFile{size_bytes:artifact.size_bytes,sha256:&artifact.digest.value},
+            &limits,Instant::now(),cancellation,&mut std::io::sink())?;
+    }
+    Ok(())
 }

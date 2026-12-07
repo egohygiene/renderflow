@@ -19,7 +19,7 @@ renderflow build --config examples/svg/social-card.yaml --dry-run
 renderflow build --config examples/svg/social-card.yaml
 ```
 
-The output root is relative to the configuration: `examples/svg/dist/social-card`. It must be new. A successful native build retains `source.svg`, `output.png`, `svg-plan.json`, `svg-run.json`, `build-plan.json` and the canonical `renderflow-run.json`. Inspect the receipts separately from the pixels. Reusing an existing destination fails; source files and existing bundles are preserved.
+The output root is relative to the configuration: `examples/svg/social-card-output`. It must be new. A successful native build retains `source.svg`, `output.png`, `svg-plan.json`, `svg-run.json`, `build-plan.json` and the canonical `renderflow-run.json`. Inspect the receipts separately from the pixels. Reusing an existing destination fails; source files and existing bundles are preserved.
 
 The direct CLI uses the same typed operation:
 
@@ -38,7 +38,7 @@ Root width/height are supported as positive unitless values or px. A source with
 
 Contain preserves aspect and centers the complete viewport; transparent or selected background fills unused space. Cover fills the canvas and crops overflow. Stretch scales the two axes independently. Nonzero viewBox origins remain governed by SVG source coordinates. The PNG canvas is explicit and does not claim path-coordinate scaling or vector preservation.
 
-The initial canvas is bounded to 8192 per axis and 16777216 total pixels. DPI is 36–600 and changes the PNG pHYs metadata; the explicit pixel canvas still controls image dimensions. Metadata is caller-supplied, bounded and allowlisted. The pinned encoder declares RGBA8, assumed sRGB, compression/filter settings and a canonical complete PNG readback.
+The initial canvas is bounded to 8192 per axis and 16777216 total pixels. DPI is 36–600 and changes the PNG pHYs metadata; the explicit pixel canvas still controls image dimensions. Metadata is caller-supplied, bounded and allowlisted. The pinned encoder declares RGBA8, assumed sRGB, compression/filter settings and a canonical complete PNG readback. The renderer uses a conservative f32 approximation profile: collapsed or materially rounded bounds, distinct points that quantize to one point, and unsupported local/cumulative transforms refuse. These controls do not prove arbitrary curve topology or visual equivalence.
 
 ## Supported source profile
 
@@ -59,3 +59,5 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 These checks remain unexecuted here. Native/visual/platform evidence is required before advertising qualified support. The independent implementation uses existing locked MIT/compatible dependencies; it does not copy or translate the archived AGPL scripts.
+
+Native svg-run.json binds the compact svg-plan.json bytes as execution_plan_digest; its standalone source_spec_digest has that same frozen-plan meaning. The canonical build receipt separately binds compact build-plan.json and the effective normalized renderflow/v2 specification. A failure after directory reservation may retain the new partial bundle without a completion receipt. The tool never reuses or automatically deletes it. Local path observations detect observed changes; they do not provide a filesystem sandbox against a hostile concurrent writer.

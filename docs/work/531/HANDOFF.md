@@ -1,7 +1,30 @@
-# SVG native derivative checkpoint
+# SVG raster candidate — #531
 
-Issue #531: native SVG→PNG, configurable social-card profile, canonical build/CLI/SDK integration. #532 follows with an explicitly selected same-format viewport operation through the same native SVG backend; no graph self-edge is added.
+The native source/operation API is implemented in this draft. It shares CLI/SDK/config state and fresh no-replace artifact publication; #532 can extend the same native backend with a separate SVG viewport operation. No SVG graph self-edge or composition-profile expansion is introduced.
 
-This first remote checkpoint freezes the shared admission/geometry/settings interface only. The remaining renderer/build/publication/wiring/tests are in progress. No runtime tests ran because the managed environment failed startup. Existing composition admission stays unchanged. New code is independent MIT implementation of the issue requirements; no archived AGPL script code is copied or translated.
+Execution environment startup failed. Rust compilation, formatting, Clippy, tests, actual image rendering, native OS trials and all hosted CI are **NOT RUN**. Static peer/API inspection and documentation projection are separate evidence only. Runtime/visual/platform qualification remains false. No issue/release gate is closed by this candidate.
 
-Shared parse_document(bytes) returns a borrowed roxmltree document after inert XML/resource admission; inspect_document returns optional validated RootGeometry. Viewport owns byte-range root edits and re-admits output. The raster operation separately constrains unsupported rendering features and bounded allocation.
+## Shared extension seam
+
+- image/svg/admission.rs: parse_document(bytes) -> borrowed roxmltree Document after bounded inert admission; inspect_document(&Document) -> RootGeometry. Optional geometry is preserved for viewport; raster imposes its separate representability/subset profile.
+- model.rs: SvgBuildPolicy and internally tagged SvgOperation. operation methods output_format, capability, provider_profile, validator localize native settings/evidence. RasterSettings is the single canvas/fit/background/DPI/metadata model.
+- image/svg/build.rs: SvgRequest + SvgLimits -> ResolvedSvg; resolve captures selected bytes/digest/inode; execute reobserves source and publishes new source/derivative artifacts with normal RunManifest/forest joins. Fidelity dispatch and plan/production matches are operation-specific. Native receipts are svg-plan.json (compact) and svg-run.json.
+- spec/svg.rs: exact native-source/target/control admission. execution.svg is optional and skipped when absent, preserving prior normalized spec serialization. Native settings belong here rather than free-form target options.
+- planning/build_svg.rs: canonical facade dispatch; no reloading after resolution. build-plan.json is compact, renderflow-run.json binds effective normalized spec and exact build-plan bytes while retaining native sidecars.
+- cli SvgCommands -> commands/svg.rs -> same public native SDK. image/svg/mod.rs and lib.rs expose renderflow::svg.
+
+532 must introduce operation-specific Svg output/provider/fidelity, permit explicit same-format native publication without a graph self-edge, and preserve source_identity=false even if actual input/output SHA-256 values match. Keep its parser on shared admission and edit only root attribute byte ranges.
+
+## Authored controls and limits
+
+Ten focused generated-fixture Rust controls cover actual PNG decode/fit/alpha, nonzero origins/px dimensions, DPI/metadata/determinism, unsafe input/refusal, f32 precision hazards, native publication/source preservation/no-clobber, drift/cancellation/budgets, canonical dry-run/frozen config, CLI/policy admission, structural placement/reference cycles. They remain unexecuted.
+
+The source is bounded to 4 MiB / 16384 XML nodes / 16 levels / 65536 declared path segments or coordinate pairs. The PNG canvas is bounded to 8192 per axis / 16777216 pixels; encoded/decoded output is bounded to 64 MiB. Existing conservative composition raster-tree allocation accounting is reused with the actual outer transform (384 MiB surface envelope), without changing composition source admission. This is an authored resource profile, not OS memory/CPU isolation.
+
+The initial raster profile refuses CSS, fonts/text, images/external resources, scripts, masks, filters, use, clipping and gradients. The common read-only viewport vocabulary remains broader. Rasterization is lossy; source retention and lossless PNG coding do not preserve vector editability or establish visual equivalence. Conservative f32 precision controls can refuse extreme/fractional geometry rather than accept a silent provider fallback.
+
+## Review and follow-up
+
+See docs/svg.md, generated examples, proposed ADR-0004 and docs/user-guide/conversion-map.md supplement. No AGPL script was copied or translated. Dependencies are existing locked renderer/XML/PNG dependencies. The ADR remains proposed, awaiting normal human decision lifecycle.
+
+Run formatting/build and focused tests when a runtime is available; then inspect actual pixels and native portability before qualifying or releasing. A failure after directory reservation can retain a new partial bundle; no completion receipt or automatic overwrite/recovery is inferred.

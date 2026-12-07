@@ -2,7 +2,7 @@
   "schema_version": "renderflow.creative-capabilities/v1",
   "catalog": {
     "path": "crates/renderflow-core/data/creative-routes.json",
-    "sha256": "ba2f29fcfdb63aea9f3d6d0e1a34de6d75af7c008488897a71bc009c1841d9c6",
+    "sha256": "9fe38124ecdd25abf463d86f767f7d0246ce38be6c21a3ae4ff2a3d8bafd8f40",
     "schema_version": "renderflow.creative-route-catalog/v1",
     "profile": "creative-publishing"
   },
@@ -284,6 +284,26 @@
           "crates/renderflow-core/src/timed_text/provider.rs"
         ],
         "guide": "docs/user-guide/subtitles.md#inspect-and-extract-existing-subtitle-streams"
+      }
+    },
+    {
+      "id": "svg.raster.png",
+      "implementation": "authored_unqualified",
+      "providers": [],
+      "required_configuration": [
+        "execution.svg",
+        "execution.svg.operation.kind=raster",
+        "inert_local_svg_subset"
+      ],
+      "detail": "Built-in independent local SVG-to-PNG raster derivative through the native canonical-build adapter, direct CLI and shared SDK. Exact pixel dimensions, contain/cover/stretch, transparency/opaque background, physical-density metadata and bounded caller PNG text metadata bind the operation identity. Inert supported source vocabulary only; scripts, CSS, text/font resources, images, external references, clipping, gradients and unsupported geometry are refused. Captured source bytes are retained unchanged in a fresh no-replace bundle. Rasterization is lossy and not reversible to SVG; canonical PNG encoding does not imply vector preservation. Runtime, visual and platform qualification remain false.",
+      "documentation": {
+        "sources": [
+          "crates/renderflow-core/src/image/svg/admission.rs",
+          "crates/renderflow-core/src/image/svg/raster.rs",
+          "crates/renderflow-core/src/image/svg/build.rs",
+          "crates/renderflow-core/src/planning/build_svg.rs"
+        ],
+        "guide": "docs/svg.md"
       }
     }
   ],

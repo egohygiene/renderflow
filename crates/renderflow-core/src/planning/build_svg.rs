@@ -103,6 +103,7 @@ pub(super) fn execute(resolved:ResolvedSvgBuild,dry_run:bool)->Result<CanonicalE
     svg::build::write_new(&root,"build-plan.json",&serde_json::to_vec(&resolved.plan)?)?;
     resolved.native.verify_source(&resolved.cancellation)?;
     ensure!(!resolved.cancellation.is_cancelled(),"svg.execution.cancelled: no build completion receipt published");
+    svg::build::verify_published(&root,&manifest,&resolved.cancellation)?;
     let path=svg::build::write_new(&root,"renderflow-run.json",&serde_json::to_vec_pretty(&manifest)?)?;
     let outputs=manifest.artifact_manifest.outputs.iter().map(|path|resolved.output_root.join(path).display().to_string()).collect();
     Ok(result(&resolved,manifest,Some(path.display().to_string()),outputs))

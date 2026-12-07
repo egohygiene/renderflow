@@ -25,7 +25,7 @@ related: [ADR-0001, ADR-0002, ADR-0003]
 supersedes: []
 superseded_by: []
 affected_repositories: [egohygiene/renderflow]
-affected_contracts: [renderflow.svg-build/v1, renderflow.svg-plan/v1]
+affected_contracts: []
 exceptions: []
 ---
 
@@ -34,6 +34,8 @@ exceptions: []
 ## Context
 
 Issues #531 and #532 select geometry/raster derivatives owned by Renderflow. The archived scripts are AGPL-3.0-or-later; this MIT repository independently implements the requirements without copying or translating that code. Artwork rights remain separate. Existing composition plates retain their stricter profile. Generic source-format exports currently mean unchanged source, and a format cycle would misrepresent an explicit viewport operation.
+
+The local operation schemas are renderflow.svg-build/v1 and renderflow.svg-plan/v1; this proposal does not register or amend an organization-wide egohygiene.* contract.
 
 The proposed operation needs inspectable source geometry, explicit caller settings, reproducible artifact identity and preserved originals. A successful parser or generated image cannot supply creative approval, visual quality or native qualification. Shared ADR migration remains the separately scheduled #405; this new proposal preserves the existing inline decisions.
 

@@ -131,6 +131,8 @@ pub fn validate_output(bytes:&[u8],settings:&RasterSettings)->Result<()> {
 
 fn validate_renderer_transform(value:&str)->Result<()> {
     let value=value.parse::<svgtypes::Transform>().context("svg.raster.transform: cannot compose transform list")?;
+    ensure!([value.a,value.b,value.c,value.d,value.e,value.f].into_iter().all(|number|number.is_finite()&&number.abs()<=10_000_000.0),
+        "svg.raster.transform: composed transform exceeds renderer profile bounds");
     let transform=tiny_skia::Transform::from_row(value.a as f32,value.b as f32,value.c as f32,value.d as f32,value.e as f32,value.f as f32);
     ensure!(transform.is_valid(),"svg.raster.transform: composed transform cannot be retained by the pinned f32 renderer");
     let determinant=f64::from(transform.sx)*f64::from(transform.sy)-f64::from(transform.kx)*f64::from(transform.ky);
