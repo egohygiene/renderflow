@@ -1,6 +1,6 @@
 //! Shared inert SVG admission. It never renders, opens resources or rewrites bytes.
 use std::collections::{BTreeMap, BTreeSet};
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
 use roxmltree::Document;
 use serde::{Deserialize, Serialize};
 
@@ -104,7 +104,7 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
                 }
                 "d" => {
                     for part in svgtypes::PathParser::from(value) {
-                        part.context("svg.admission.path: malformed path command")?;
+                        bounded_segment(part.context("svg.admission.path: malformed path command")?)?;
                         segments = segments.saturating_add(1);
                         ensure!(segments <= 65_536, "svg.admission.paths: excessive path segments");
                     }
@@ -119,7 +119,7 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
                 "transform" | "gradientTransform" => {
                     let mut count = 0;
                     for part in svgtypes::TransformListParser::from(value) {
-                        part.context("svg.admission.transform: malformed transform")?;
+                        bounded_transform(part.context("svg.admission.transform: malformed transform")?)?;
                         count += 1;
                         ensure!(count <= 256, "svg.admission.transform: excessive transforms");
                     }
@@ -179,16 +179,54 @@ pub fn inspect_document(document: &Document<'_>) -> Result<RootGeometry> {
 
 fn allowed_attribute(tag: &str, name: &str) -> bool {
     if matches!(name, "id" | "role" | "aria-label" | "aria-labelledby" | "aria-describedby" | "lang") { return true; }
+    if matches!(tag, "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" | "use")
+        && matches!(name, "fill" | "stroke" | "stroke-width" | "fill-rule" | "clip-rule" | "stroke-linecap" |
+            "stroke-linejoin" | "stroke-miterlimit" | "opacity" | "fill-opacity" | "stroke-opacity" | "transform" | "clip-path") { return true; }
     match tag {
-        "svg" => matches!(name, "width" | "height" | "viewBox" | "preserveAspectRatio" | "version" | "fill" | "stroke" | "opacity"),
-        "title" | "desc" | "defs" => false,
+        "svg" => matches!(name, "width" | "height" | "viewBox" | "preserveAspectRatio" | "version"),
+        "g" | "title" | "desc" | "defs" => false,
+        "path" => name == "d",
+        "rect" => matches!(name, "x" | "y" | "width" | "height" | "rx" | "ry"),
+        "circle" => matches!(name, "cx" | "cy" | "r"),
+        "ellipse" => matches!(name, "cx" | "cy" | "rx" | "ry"),
+        "line" => matches!(name, "x1" | "x2" | "y1" | "y2"),
+        "polyline" | "polygon" => name == "points",
+        "use" => matches!(name, "x" | "y" | "width" | "height" | "href"),
         "linearGradient" => matches!(name, "x1" | "x2" | "y1" | "y2" | "href" | "gradientUnits" | "gradientTransform" | "spreadMethod"),
         "radialGradient" => matches!(name, "cx" | "cy" | "r" | "fx" | "fy" | "fr" | "href" | "gradientUnits" | "gradientTransform" | "spreadMethod"),
         "stop" => matches!(name, "offset" | "stop-color" | "stop-opacity"),
         "clipPath" => matches!(name, "clipPathUnits" | "transform"),
-        _ => matches!(name, "d" | "points" | "x" | "y" | "x1" | "x2" | "y1" | "y2" | "cx" | "cy" | "r" | "rx" | "ry" |
-            "width" | "height" | "fill" | "stroke" | "stroke-width" | "fill-rule" | "clip-rule" | "stroke-linecap" |
-            "stroke-linejoin" | "stroke-miterlimit" | "opacity" | "fill-opacity" | "stroke-opacity" | "transform" | "clip-path" | "href"),
+        _ => false,
+    }
+}
+fn bounded_values(values: &[f64]) -> Result<()> {
+    ensure!(values.iter().all(|value| value.is_finite() && value.abs() <= MAX_NUMBER),
+        "svg.admission.number: path/transform coordinates exceed the finite bounded range");
+    Ok(())
+}
+fn bounded_transform(value: svgtypes::TransformListToken) -> Result<()> {
+    use svgtypes::TransformListToken;
+    match value {
+        TransformListToken::Matrix { a, b, c, d, e, f } => bounded_values(&[a,b,c,d,e,f]),
+        TransformListToken::Translate { tx, ty } => bounded_values(&[tx,ty]),
+        TransformListToken::Scale { sx, sy } => bounded_values(&[sx,sy]),
+        TransformListToken::Rotate { angle } | TransformListToken::SkewX { angle } | TransformListToken::SkewY { angle } => bounded_values(&[angle]),
+    }
+}
+fn bounded_segment(value: svgtypes::PathSegment) -> Result<()> {
+    use svgtypes::PathSegment;
+    match value {
+        PathSegment::MoveTo {x,y,..} | PathSegment::LineTo {x,y,..} | PathSegment::SmoothQuadratic {x,y,..} => bounded_values(&[x,y]),
+        PathSegment::HorizontalLineTo {x,..} => bounded_values(&[x]),
+        PathSegment::VerticalLineTo {y,..} => bounded_values(&[y]),
+        PathSegment::CurveTo {x1,y1,x2,y2,x,y,..} => bounded_values(&[x1,y1,x2,y2,x,y]),
+        PathSegment::SmoothCurveTo {x2,y2,x,y,..} => bounded_values(&[x2,y2,x,y]),
+        PathSegment::Quadratic {x1,y1,x,y,..} => bounded_values(&[x1,y1,x,y]),
+        PathSegment::EllipticalArc {rx,ry,x_axis_rotation,x,y,..} => {
+            ensure!(rx >= 0.0 && ry >= 0.0, "svg.admission.path: arc radii cannot be negative");
+            bounded_values(&[rx,ry,x_axis_rotation,x,y])
+        }
+        PathSegment::ClosePath {..} => Ok(()),
     }
 }
 fn color(value: &str) -> bool { value == "none" || value.strip_prefix('#').is_some_and(|value|

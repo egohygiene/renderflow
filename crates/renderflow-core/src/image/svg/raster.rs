@@ -1,0 +1,127 @@
+//! Native raster adapter over the pinned renderer; no file/resource resolution.
+use std::io::{BufReader, Cursor};
+use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
+use anyhow::{ensure, Context, Result};
+use resvg::{tiny_skia, usvg};
+use serde::{Deserialize, Serialize};
+use crate::process::ProcessCancellationToken;
+use super::admission::{inspect_document, parse_document, RootGeometry};
+use super::{RasterFit, RasterSettings};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RasterGeometry {
+    pub source_width: f64,
+    pub source_height: f64,
+    pub scale_x: f64,
+    pub scale_y: f64,
+    pub translate_x: f64,
+    pub translate_y: f64,
+}
+pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
+    settings.validate()?;
+    let document = parse_document(bytes)?;
+    for node in document.descendants().filter(roxmltree::Node::is_element) {
+        ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "linearGradient" | "radialGradient" | "stop")
+            && node.attribute("clip-path").is_none(),
+            "svg.raster.subset: use, clipping, gradients and inherited resources are not supported by the initial raster profile");
+    }
+    geometry(&inspect_document(&document)?, settings)
+}
+fn geometry(root: &RootGeometry, settings: &RasterSettings) -> Result<RasterGeometry> {
+    let (width, height) = match (root.width, root.height, root.view_box) {
+        (Some(width), Some(height), _) => (width, height),
+        (None, None, Some([_,_,width,height])) => (width,height),
+        _ => anyhow::bail!("svg.raster.geometry: provide both explicit root dimensions or a valid viewBox with both dimensions omitted"),
+    };
+    let sx = f64::from(settings.width) / width;
+    let sy = f64::from(settings.height) / height;
+    let (scale_x,scale_y) = match settings.fit {
+        RasterFit::Contain => (sx.min(sy),sx.min(sy)),
+        RasterFit::Cover => (sx.max(sy),sx.max(sy)),
+        RasterFit::Stretch => (sx,sy),
+    };
+    let value = RasterGeometry { source_width:width, source_height:height, scale_x,scale_y,
+        translate_x:(f64::from(settings.width)-width*scale_x)/2.0,
+        translate_y:(f64::from(settings.height)-height*scale_y)/2.0 };
+    ensure!([value.source_width,value.source_height,value.scale_x,value.scale_y,value.translate_x,value.translate_y]
+        .iter().all(|value| value.is_finite() && value.abs() <= 1e15),
+        "svg.raster.geometry: derived transform exceeds numeric bounds");
+    Ok(value)
+}
+pub fn render(bytes: &[u8], settings: &RasterSettings, expected: &RasterGeometry,
+              cancellation: &ProcessCancellationToken) -> Result<Vec<u8>> {
+    ensure!(!cancellation.is_cancelled(), "svg.raster.cancelled: operation cancelled before parsing");
+    ensure!(plan(bytes,settings)? == *expected, "svg.raster.plan_changed: input/settings no longer match frozen geometry");
+    let failed = Arc::new(AtomicBool::new(false));
+    let data_failed = failed.clone();
+    let string_failed = failed.clone();
+    let mut options = usvg::Options::default();
+    options.dpi = 96.0;
+    options.resources_dir = None;
+    options.image_href_resolver = usvg::ImageHrefResolver {
+        resolve_data:Box::new(move |_,_,_| {data_failed.store(true,Ordering::Relaxed);None}),
+        resolve_string:Box::new(move |_,_| {string_failed.store(true,Ordering::Relaxed);None}),
+    };
+    let tree = usvg::Tree::from_data(bytes,&options).context("svg.raster.parse: admitted SVG could not be rendered")?;
+    ensure!(!failed.load(Ordering::Relaxed), "svg.raster.resource: resource resolution was refused");
+    ensure!((f64::from(tree.size().width())-expected.source_width).abs() <= expected.source_width*1e-5+0.001
+        && (f64::from(tree.size().height())-expected.source_height).abs() <= expected.source_height*1e-5+0.001,
+        "svg.raster.viewport: renderer viewport disagrees with explicit source geometry");
+    let transform = tiny_skia::Transform::from_row(expected.scale_x as f32,0.0,0.0,expected.scale_y as f32,
+        expected.translate_x as f32,expected.translate_y as f32);
+    crate::composition::validate_svg_raster_tree(&tree,transform,settings.width,settings.height)?;
+    ensure!(!cancellation.is_cancelled(), "svg.raster.cancelled: operation cancelled before rendering");
+    let mut pixmap = tiny_skia::Pixmap::new(settings.width,settings.height)
+        .context("svg.raster.allocation: bounded raster allocation failed")?;
+    if let Some(color) = settings.background.strip_prefix('#') {
+        pixmap.fill(tiny_skia::Color::from_rgba8(u8::from_str_radix(&color[0..2],16)?,
+            u8::from_str_radix(&color[2..4],16)?,u8::from_str_radix(&color[4..6],16)?,255));
+    }
+    resvg::render(&tree,transform,&mut pixmap.as_mut());
+    ensure!(!cancellation.is_cancelled(), "svg.raster.cancelled: operation cancelled after rendering");
+    let rgba = pixmap.take_demultiplied();
+    let output = encode(&rgba,settings)?;
+    validate_output(&output,settings)?;
+    Ok(output)
+}
+fn encode(rgba:&[u8],settings:&RasterSettings)->Result<Vec<u8>> {
+    ensure!(rgba.len() as u64 == u64::from(settings.width)*u64::from(settings.height)*4,
+        "svg.raster.pixel_buffer: unexpected pixel buffer size");
+    let mut output = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut output,settings.width,settings.height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+        encoder.set_filter(png::Filter::Sub);
+        encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+        let ppm = (settings.dpi * 10_000 + 127) / 254;
+        encoder.set_pixel_dims(Some(png::PixelDimensions{xppu:ppm,yppu:ppm,unit:png::Unit::Meter}));
+        for (key,value) in &settings.metadata { encoder.add_itxt_chunk(key.clone(),value.clone())?; }
+        let mut writer = encoder.write_header()?;
+        writer.write_image_data(rgba)?;
+        writer.finish()?;
+    }
+    ensure!(output.len() <= 64*1024*1024, "svg.raster.output_budget: PNG exceeds64MiB");
+    Ok(output)
+}
+pub fn validate_output(bytes:&[u8],settings:&RasterSettings)->Result<()> {
+    settings.validate()?;
+    ensure!(bytes.len() <= 64*1024*1024,"svg.raster.output_budget: PNG exceeds64MiB");
+    let decoder = png::Decoder::new_with_limits(BufReader::new(Cursor::new(bytes)),png::Limits{bytes:64*1024*1024});
+    let mut reader = decoder.read_info().context("svg.raster.png: invalid PNG")?;
+    ensure!(reader.info().width == settings.width && reader.info().height == settings.height
+        && reader.info().color_type == png::ColorType::Rgba && reader.info().bit_depth == png::BitDepth::Eight
+        && reader.info().animation_control.is_none() && reader.info().frame_control.is_none(),
+        "svg.raster.png: output canvas/pixel/animation contract differs");
+    let length = reader.output_buffer_size().context("svg.raster.png: output size overflow")?;
+    ensure!(length <= 64*1024*1024,"svg.raster.png: decoded output exceeds64MiB");
+    let mut rgba = vec![0;length];
+    let info = reader.next_frame(&mut rgba)?;
+    ensure!(info.buffer_size() == length,"svg.raster.png: incomplete pixel buffer");
+    reader.finish()?;
+    ensure!(encode(&rgba,settings)? == bytes,
+        "svg.raster.png: PNG bytes/chunks/metadata differ from the declared canonical encoder policy");
+    Ok(())
+}
