@@ -101,30 +101,39 @@ pub(super) fn extend_schema(schema: &mut serde_json::Value) {
       "type": "integer"
     },
     "metadata": {
+      "$comment": "Each nonempty metadata value is limited to 4096 UTF-8 bytes at runtime. JSON Schema maxLength is a permissive Unicode-codepoint upper bound; C0 and C1 control characters are rejected.",
       "additionalProperties": false,
       "properties": {
         "Author": {
           "maxLength": 4096,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "not": {
+            "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+          },
           "type": "string"
         },
         "Copyright": {
           "maxLength": 4096,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "not": {
+            "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+          },
           "type": "string"
         },
         "Description": {
           "maxLength": 4096,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "not": {
+            "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+          },
           "type": "string"
         },
         "Title": {
           "maxLength": 4096,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "not": {
+            "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+          },
           "type": "string"
         }
       },

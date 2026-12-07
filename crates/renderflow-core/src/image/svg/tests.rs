@@ -105,7 +105,7 @@ fn nonzero_view_box_and_explicit_px_dimensions_keep_actual_artwork() {
 fn caller_metadata_dpi_and_repeated_bytes_are_part_of_canonical_output() {
     let mut selected = settings(RasterFit::Contain, "transparent");
     selected.dpi = 300;
-    selected.metadata.insert("Title".to_owned(), "Generated red rectangle".to_owned());
+    selected.metadata.insert("Title".to_owned(), "Generated red rectangle — Grüße".to_owned());
     selected.metadata.insert("Author".to_owned(), "Synthetic MIT fixture".to_owned());
     let first = render(RED, &selected);
     let second = render(RED, &selected);
@@ -119,7 +119,7 @@ fn caller_metadata_dpi_and_repeated_bytes_are_part_of_canonical_output() {
     assert_eq!(dimensions.unit, png::Unit::Meter);
     assert!(info.srgb.is_some());
     assert!(info.utf8_text.iter().any(|chunk| {
-        chunk.keyword == "Title" && chunk.get_text().is_ok_and(|text| text == "Generated red rectangle")
+        chunk.keyword == "Title" && chunk.get_text().is_ok_and(|text| text == "Generated red rectangle — Grüße")
     }));
     raster::validate_output(&first, &selected).unwrap();
     let mut changed = selected.clone();
@@ -129,6 +129,50 @@ fn caller_metadata_dpi_and_repeated_bytes_are_part_of_canonical_output() {
     changed.metadata.insert("Title".to_owned(), "Different caller title".to_owned());
     assert!(raster::validate_output(&first, &changed).is_err());
     assert!(raster::validate_output(b"not a PNG", &selected).is_err());
+}
+
+#[test]
+fn caller_metadata_unicode_byte_bounds_and_control_refusals_match_the_contract() {
+    let mut selected = settings(RasterFit::Contain, "transparent");
+    let boundary = "é".repeat(2048);
+    assert_eq!(boundary.len(), 4096);
+    let schema = crate::spec::json_schema();
+    for key in ["Author", "Copyright", "Description", "Title"] {
+        selected.metadata.clear();
+        selected.metadata.insert(key.to_owned(), boundary.clone());
+        selected
+            .validate()
+            .expect("4096-byte Unicode metadata remains supported");
+        selected
+            .metadata
+            .insert(key.to_owned(), format!("{boundary}a"));
+        assert!(
+            selected.validate().is_err(),
+            "4097 UTF-8 bytes must refuse for {key}"
+        );
+        selected
+            .metadata
+            .insert(key.to_owned(), "Grüße — 🌿\u{2028}source".to_owned());
+        selected
+            .validate()
+            .expect("Unicode letters, symbols and a line separator remain supported");
+        for codepoint in (0..=0x1f).chain(0x7f..=0x9f) {
+            let control = char::from_u32(codepoint).unwrap();
+            for value in [format!("before{control}after"), format!("before{control}")] {
+                selected.metadata.insert(key.to_owned(), value);
+                assert!(
+                    selected.validate().is_err(),
+                    "U+{codepoint:04X} must refuse anywhere in {key}, including at the end"
+                );
+            }
+        }
+        assert_eq!(
+            schema["$defs"]["svgRasterSettings"]["properties"]["metadata"]["properties"][key]
+                ["not"]["pattern"],
+            r"[\u0000-\u001F\u007F-\u009F]",
+            "the declared metadata filter must exclude C0 and C1 controls anywhere in {key}"
+        );
+    }
 }
 
 #[test]
