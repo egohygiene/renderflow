@@ -6,13 +6,12 @@ pub const SVG_POLICY_V1: &str = "renderflow.svg-build/v1";
 pub const SVG_PLAN_V1: &str = "renderflow.svg-plan/v1";
 pub const SVG_TOOL_ID: &str = "tool.renderflow-svg";
 pub const SVG_TRANSFORM_ID: &str = "native.svg";
-pub const SVG_RUN_V1: &str = "renderflow.svg-run/v1";
 pub const SVG_PROVIDER: &str = "renderflow.svg-raster/v1;resvg=0.48.1;usvg=0.48.1;tiny-skia=0.12.0;png=0.18.1;rgba8;assumed-srgb;no-external-resources;outlined-text;compression=fast;filter=sub";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "String")]
 pub enum RasterFit { #[default] Contain, Cover, Stretch }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RasterSettings {
     pub width: u32,
@@ -55,7 +54,7 @@ pub enum SvgOperation {
     Raster { settings: RasterSettings },
     Viewport { settings: ViewportSettings },
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SvgBuildPolicy {
     pub schema: String,
@@ -76,4 +75,54 @@ impl SvgOperation {
     pub fn capability(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.png", Self::Viewport{..} => "svg.viewport.svg" } }
     pub fn provider_profile(&self) -> &'static str { match self { Self::Raster{..} => SVG_PROVIDER, Self::Viewport{..} => VIEWPORT_PROVIDER } }
     pub fn validator(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.canonical_png", Self::Viewport{..} => "svg.viewport.inert_derivative" } }
+}
+
+impl TryFrom<String> for RasterFit {
+    type Error = String;
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        match value.as_str() {
+            "contain" => Ok(Self::Contain),
+            "cover" => Ok(Self::Cover),
+            "stretch" => Ok(Self::Stretch),
+            _ => Err("SVG raster fit must be contain, cover or stretch".to_owned()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RasterSettingsWire {
+    width: u32,
+    height: u32,
+    #[serde(default)]
+    fit: RasterFit,
+    #[serde(default = "default_background")]
+    background: String,
+    #[serde(default = "default_dpi")]
+    dpi: u32,
+    #[serde(default)]
+    metadata: BTreeMap<String, String>,
+}
+
+impl<'de> Deserialize<'de> for RasterSettings {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where D: serde::Deserializer<'de> {
+        let value: RasterSettingsWire = super::serde_map::deserialize(deserializer)?;
+        Ok(Self { width: value.width, height: value.height, fit: value.fit, background: value.background, dpi: value.dpi, metadata: value.metadata })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SvgBuildPolicyWire {
+    schema: String,
+    operation: SvgOperation,
+}
+
+impl<'de> Deserialize<'de> for SvgBuildPolicy {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where D: serde::Deserializer<'de> {
+        let value: SvgBuildPolicyWire = super::serde_map::deserialize(deserializer)?;
+        Ok(Self { schema: value.schema, operation: value.operation })
+    }
 }

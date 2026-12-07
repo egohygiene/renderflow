@@ -17,13 +17,13 @@ const MIN_DIMENSION: f64 = 0.000_001;
 const MAX_COORDINATE: f64 = 10_000_000.0;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "String")]
 pub enum ViewportUnit {
     UserUnits,
     Px,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ViewportDimension {
     pub value: f64,
@@ -46,7 +46,7 @@ impl ViewportDimension {
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "String")]
 pub enum ViewportAspect {
     #[default]
     Preserve,
@@ -66,7 +66,7 @@ impl ViewportAspect {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ViewportSettings {
     pub width: ViewportDimension,
@@ -269,3 +269,62 @@ fn opening_tag_insertion(text: &str, start: usize) -> Result<usize> {
 #[cfg(test)]
 #[path = "viewport_tests.rs"]
 mod tests;
+
+impl TryFrom<String> for ViewportUnit {
+    type Error = String;
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        match value.as_str() {
+            "user_units" => Ok(Self::UserUnits),
+            "px" => Ok(Self::Px),
+            _ => Err("Unsupported SVG viewport unit".to_owned()),
+        }
+    }
+}
+
+impl TryFrom<String> for ViewportAspect {
+    type Error = String;
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        match value.as_str() {
+            "preserve" => Ok(Self::Preserve),
+            "meet" => Ok(Self::Meet),
+            "slice" => Ok(Self::Slice),
+            "stretch" => Ok(Self::Stretch),
+            _ => Err("Unsupported SVG viewport aspect policy".to_owned()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewportDimensionWire {
+    value: f64,
+    unit: ViewportUnit,
+}
+
+impl<'de> Deserialize<'de> for ViewportDimension {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where D: serde::Deserializer<'de> {
+        let value: ViewportDimensionWire = super::serde_map::deserialize(deserializer)?;
+        Ok(Self { value: value.value, unit: value.unit })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewportSettingsWire {
+    width: ViewportDimension,
+    height: ViewportDimension,
+    /// Explicit source coordinates when absent, or an assertion when present.
+    #[serde(default)]
+    source_view_box: Option<[f64; 4]>,
+    #[serde(default)]
+    aspect: ViewportAspect,
+}
+
+impl<'de> Deserialize<'de> for ViewportSettings {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where D: serde::Deserializer<'de> {
+        let value: ViewportSettingsWire = super::serde_map::deserialize(deserializer)?;
+        Ok(Self { width: value.width, height: value.height, source_view_box: value.source_view_box, aspect: value.aspect })
+    }
+}

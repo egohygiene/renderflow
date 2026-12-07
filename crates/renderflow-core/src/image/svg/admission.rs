@@ -146,6 +146,8 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
                 "opacity" | "fill-opacity" | "stroke-opacity" | "stop-opacity" => {
                     let value = scalar(value)?; ensure!((0.0..=1.0).contains(&value), "svg.admission.opacity: opacity must be 0..1");
                 }
+                "stroke-miterlimit" => ensure!(scalar(value)? >= 1.0,
+                    "svg.admission.stroke: stroke-miterlimit must be at least one"),
                 "offset" => {
                     let value = if let Some(value) = value.strip_suffix('%') { scalar(value)? / 100.0 } else { scalar(value)? };
                     ensure!((0.0..=1.0).contains(&value), "svg.admission.gradient: stop offset must be 0..1 or0..100%");
@@ -156,7 +158,7 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
                     } else if matches!(tag, "linearGradient" | "radialGradient") {
                         scalar(value.strip_suffix('%').unwrap_or(value))?
                     } else { scalar(value)? };
-                    if matches!(name, "width" | "height" | "r" | "rx" | "ry" | "stroke-width") {
+                    if matches!(name, "width" | "height" | "r" | "rx" | "ry" | "stroke-width" | "fr") {
                         ensure!(value >= 0.0, "svg.admission.geometry: dimensions and radii cannot be negative");
                     }
                 }

@@ -17,7 +17,7 @@ Execution environment startup failed. Rust compilation, formatting, Clippy, test
 
 ## Authored controls and limits
 
-Ten focused generated-fixture Rust controls cover actual PNG decode/fit/alpha, nonzero origins/px dimensions, DPI/metadata/determinism, unsafe input/refusal, f32 precision hazards, native publication/source preservation/no-clobber, drift/cancellation/budgets, canonical dry-run/frozen config, CLI/policy admission, structural placement/reference cycles. They remain unexecuted.
+Thirteen focused generated-fixture Rust controls cover actual PNG decode/fit/alpha, nonzero origins/px dimensions, DPI/metadata/determinism, unsafe input/refusal, f32 precision hazards, native publication/source preservation/no-clobber, drift/cancellation/budgets, canonical dry-run/frozen config, CLI/policy admission, structural placement/reference cycles, object/string schema parity, numeric paint rules and local/nested transform precision. They remain unexecuted.
 
 The source is bounded to 4 MiB / 16384 XML nodes / 16 levels / 65536 declared path segments or coordinate pairs. The PNG canvas is bounded to 8192 per axis / 16777216 pixels; encoded/decoded output is bounded to 64 MiB. Existing conservative composition raster-tree allocation accounting is reused with the actual outer transform (384 MiB surface envelope), without changing composition source admission. This is an authored resource profile, not OS memory/CPU isolation.
 
@@ -28,3 +28,5 @@ The initial raster profile refuses CSS, fonts/text, images/external resources, s
 See docs/svg.md, generated examples, proposed ADR-0004 and docs/user-guide/conversion-map.md supplement. No AGPL script was copied or translated. Dependencies are existing locked renderer/XML/PNG dependencies. The ADR remains proposed, awaiting normal human decision lifecycle.
 
 Run formatting/build and focused tests when a runtime is available; then inspect actual pixels and native portability before qualifying or releasing. A failure after directory reservation can retain a new partial bundle; no completion receipt or automatic overwrite/recovery is inferred.
+
+Parent corrections also refuse object-form unit enums and positional request sequences, validate miter/focal-radius rules before a provider can normalize them, and compare local plus recursively composed f64 transform intent against the actual pinned f32 concatenation using a source-extent translation tolerance. These are authored/static controls; Rust and native execution remain NOT RUN.

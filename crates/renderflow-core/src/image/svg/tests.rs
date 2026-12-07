@@ -316,3 +316,15 @@ fn native_policy_and_cli_refuse_ignored_controls_or_ambiguous_settings() {
     candidate["execution"]["svg"]["operation"]["settings"]["unexpected"]=serde_json::json!(true);
     assert!(crate::spec::load_spec_str(&candidate.to_string()).is_err());
 }
+
+#[test]
+fn local_and_nested_translation_precision_is_relative_to_source_extent() {
+    for source in [
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="9000000 9000000 1 1"><g transform="translate(9000000.25 9000000.25)"><rect width="0.5" height="0.5" fill="#ff0000"/></g></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="9000000 9000000 1 1"><g transform="translate(9000000 9000000)"><g transform="translate(0.25 0.25)"><rect width="0.5" height="0.5" fill="#ff0000"/></g></g></svg>"##,
+    ] {
+        assert!(raster::plan(source.as_bytes(),&settings(RasterFit::Contain,"transparent")).is_err());
+    }
+    let ordinary=br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><g transform="translate(0.25 0.25)"><g transform="translate(0.5 0.5)"><rect width="20" height="10" fill="#ff0000"/></g></g></svg>"##;
+    assert!(raster::plan(ordinary,&settings(RasterFit::Contain,"transparent")).is_ok());
+}

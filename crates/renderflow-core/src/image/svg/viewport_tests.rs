@@ -155,3 +155,25 @@ fn malformed_source_geometry_is_refused_before_root_attribute_repairs() {
     let source = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>"#;
     assert!(transform(source, &request(64.0, 64.0)).is_err());
 }
+
+#[test]
+fn viewport_request_shapes_and_units_match_the_object_string_contract() {
+    let valid = serde_json::json!({
+        "width":{"value":64,"unit":"px"},
+        "height":{"value":64,"unit":"px"},
+        "aspect":"preserve"
+    });
+    let selected: ViewportSettings = serde_json::from_value(valid.clone()).unwrap();
+    selected.validate().unwrap();
+    for value in [
+        serde_json::json!([{"value":64,"unit":"px"},{"value":64,"unit":"px"}]),
+        serde_json::json!({"width":[64,"px"],"height":{"value":64,"unit":"px"}}),
+        serde_json::json!({"width":{"value":64,"unit":{"px":null}},"height":{"value":64,"unit":"px"}}),
+        serde_json::json!({"width":{"value":64,"unit":"px"},"height":{"value":64,"unit":"px"},"aspect":{"meet":null}}),
+        serde_json::json!({"width":{"value":64,"unit":"px"},"height":{"value":64,"unit":"px"},"scale_paths":true}),
+    ] {
+        assert!(serde_json::from_value::<ViewportSettings>(value).is_err());
+    }
+    assert!(serde_yaml_ng::from_str::<ViewportDimension>("[64,px]").is_err());
+    assert_eq!(serde_json::to_value(selected).unwrap()["width"]["unit"], "px");
+}

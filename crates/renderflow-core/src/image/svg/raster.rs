@@ -21,13 +21,14 @@ pub struct RasterGeometry {
 pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
     settings.validate()?;
     let document = parse_document(bytes)?;
+    let root=inspect_document(&document)?;
+    let reference=geometry_reference(&root);
+    validate_renderer_transforms(document.root_element(),[1.0,0.0,0.0,1.0,0.0,0.0],tiny_skia::Transform::default(),reference)?;
     for node in document.descendants().filter(roxmltree::Node::is_element) {
-        if let Some(value)=node.attribute("transform") { validate_renderer_transform(value)?; }
         ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "linearGradient" | "radialGradient" | "stop")
             && node.attribute("clip-path").is_none(),
             "svg.raster.subset: use, clipping, gradients and inherited resources are not supported by the initial raster profile");
     }
-    let root=inspect_document(&document)?;
     validate_renderer_geometry(&document,&root)?;
     geometry(&root, settings)
 }
@@ -129,12 +130,48 @@ pub fn validate_output(bytes:&[u8],settings:&RasterSettings)->Result<()> {
     Ok(())
 }
 
-fn validate_renderer_transform(value:&str)->Result<()> {
-    let value=value.parse::<svgtypes::Transform>().context("svg.raster.transform: cannot compose transform list")?;
-    ensure!([value.a,value.b,value.c,value.d,value.e,value.f].into_iter().all(|number|number.is_finite()&&number.abs()<=10_000_000.0),
+fn geometry_reference(root:&RootGeometry)->f64 {
+    root.view_box.map(|value|value[2].min(value[3]))
+        .or_else(||root.width.zip(root.height).map(|(width,height)|width.min(height))).unwrap_or(1.0)
+}
+fn validate_renderer_transforms(node:roxmltree::Node<'_,'_>,parent:[f64;6],parent_actual:tiny_skia::Transform,reference:f64)->Result<()> {
+    let local=if let Some(value)=node.attribute("transform") {
+        let value=value.parse::<svgtypes::Transform>().context("svg.raster.transform: cannot compose transform list")?;
+        [value.a,value.b,value.c,value.d,value.e,value.f]
+    }else{[1.0,0.0,0.0,1.0,0.0,0.0]};
+    let local_actual=tiny_skia::Transform::from_row(local[0] as f32,local[1] as f32,local[2] as f32,
+        local[3] as f32,local[4] as f32,local[5] as f32);
+    validate_renderer_transform(local,local_actual,reference)?;
+    // Match SVG's parent * local affine composition, observing the provider's
+    // f32 concatenation as well as the original f64 intent. A nested pair can
+    // lose translation even when both local transforms round-trip exactly.
+    let combined=[
+        parent[0]*local[0]+parent[2]*local[1],
+        parent[1]*local[0]+parent[3]*local[1],
+        parent[0]*local[2]+parent[2]*local[3],
+        parent[1]*local[2]+parent[3]*local[3],
+        parent[0]*local[4]+parent[2]*local[5]+parent[4],
+        parent[1]*local[4]+parent[3]*local[5]+parent[5],
+    ];
+    let combined_actual=parent_actual.pre_concat(local_actual);
+    validate_renderer_transform(combined,combined_actual,reference)?;
+    for child in node.children().filter(roxmltree::Node::is_element) {
+        validate_renderer_transforms(child,combined,combined_actual,reference)?;
+    }
+    Ok(())
+}
+fn validate_renderer_transform(value:[f64;6],transform:tiny_skia::Transform,reference:f64)->Result<()> {
+    ensure!(value.into_iter().all(|number|number.is_finite()&&number.abs()<=10_000_000.0),
         "svg.raster.transform: composed transform exceeds renderer profile bounds");
-    let transform=tiny_skia::Transform::from_row(value.a as f32,value.b as f32,value.c as f32,value.d as f32,value.e as f32,value.f as f32);
     ensure!(transform.is_valid(),"svg.raster.transform: composed transform cannot be retained by the pinned f32 renderer");
+    let actual=[transform.sx,transform.ky,transform.kx,transform.sy,transform.tx,transform.ty];
+    for index in 0..4 {
+        ensure!((f64::from(actual[index])-value[index]).abs()<=value[index].abs().max(1.0)*0.000001,
+            "svg.raster.precision: composed transform coefficients exceed the f32 approximation profile");
+    }
+    ensure!((f64::from(transform.tx)-value[4]).abs()<=reference*0.00001
+        && (f64::from(transform.ty)-value[5]).abs()<=reference*0.00001,
+        "svg.raster.precision: local or cumulative translation exceeds the source-extent precision profile");
     let determinant=f64::from(transform.sx)*f64::from(transform.sy)-f64::from(transform.kx)*f64::from(transform.ky);
     ensure!(determinant.is_finite() && determinant!=0.0,"svg.raster.transform: singular composed transform is unsupported");
     let inverse=transform.invert().context("svg.raster.transform: composed transform has no renderer inverse")?;
@@ -146,8 +183,7 @@ fn validate_renderer_transform(value:&str)->Result<()> {
 fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeometry)->Result<()> {
     if let Some(view_box)=root.view_box { renderer_box(view_box)?; }
     if let (Some(width),Some(height))=(root.width,root.height) { renderer_box([0.0,0.0,width,height])?; }
-    let reference=root.view_box.map(|value|value[2].min(value[3]))
-        .or_else(||root.width.zip(root.height).map(|(width,height)|width.min(height))).unwrap_or(1.0);
+    let reference=geometry_reference(root);
     let mut points=std::collections::BTreeMap::new();
     for node in document.descendants().filter(roxmltree::Node::is_element) {
         let number=|name:&str,default:f64|->Result<f64> {
