@@ -20,5 +20,5 @@ execution:
         height: {value: 64, unit: px}
         aspect: preserve
 output:
-  bundle_root: dist/viewport-64
+  bundle_root: viewport-64-output
   collision: error

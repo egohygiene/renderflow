@@ -15,7 +15,7 @@ renderflow build --config examples/svg/viewport.yaml --dry-run
 renderflow build --config examples/svg/viewport.yaml
 ```
 
-The configuration example publishes to its config-relative new bundle `examples/svg/dist/viewport-64`. Each successful build retains original `source.svg`, separate `output.svg`, native plan/run sidecars and canonical build receipts. Existing destinations and portable aliases of reserved evidence filenames are refused. The optional `icon-64` and `tile-512` presets select dimensions for this one algorithm; explicit width/height together override them.
+The configuration example publishes to its config-relative new bundle `examples/svg/viewport-64-output`. Each successful build retains original `source.svg`, separate `output.svg`, native plan/run sidecars and canonical build receipts. Existing destinations and portable aliases of reserved evidence filenames are refused. The optional `icon-64` and `tile-512` presets select dimensions for this one algorithm; explicit width/height together override them.
 
 For a missing coordinate system, supply four known source values, for example `--source-view-box=-2,-1,40,20`. Select `--unit px` or `--unit user-units` and `--aspect preserve|meet|slice|stretch` explicitly when needed.
 

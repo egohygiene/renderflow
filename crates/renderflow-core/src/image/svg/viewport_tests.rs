@@ -18,7 +18,7 @@ fn transform(source: &str, request: &ViewportSettings) -> Result<ViewportRewrite
 
 #[test]
 fn exact_unrelated_xml_artwork_and_source_view_box_survive() {
-    let source = r#"<?xml version="1.0" encoding="UTF-8"?>
+    let source = r##"<?xml version="1.0" encoding="UTF-8"?>
 <svg:svg xmlns:svg="http://www.w3.org/2000/svg" xmlns:meta="urn:fixture:metadata" width = '40' height='20' viewBox='-2, -1, 40, 20' id='root' aria-labelledby='label description' preserveAspectRatio="xMinYMin meet">
   <svg:title id="label">Synthetic fixture &amp; attribution</svg:title>
   <svg:desc id="description">Non-square source coordinates.</svg:desc>
@@ -26,7 +26,7 @@ fn exact_unrelated_xml_artwork_and_source_view_box_survive() {
   <svg:path id="shape" d="M-2 -1 L38 -1 L38 19 Z" fill="#123456"/>
   <svg:use href="#shape"/>
 </svg:svg>
-"#;
+"##;
     let changed = transform(source, &request(64.0, 64.0))
         .expect("rewrite admitted metadata fixture");
     let expected = source.replace("width = '40'", "width=\"64px\"")
