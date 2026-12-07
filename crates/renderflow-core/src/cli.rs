@@ -2130,6 +2130,8 @@ pub enum SvgCommands {
     /// Rasterize the admitted inert SVG subset into a separate canonical PNG bundle.
     /// No network, fonts, images, scripts, CSS, gradients, clipping or implicit resources.
     Raster(SvgRasterArguments),
+    /// Create a separate SVG with explicit root dimensions and retained source coordinates.
+    Viewport(SvgViewportArguments),
 }
 #[derive(clap::Args)]
 pub struct SvgRasterArguments {
@@ -2161,4 +2163,34 @@ pub struct SvgRasterArguments {
     /// Emit the frozen JSON plan without creating output/cache state.
     #[arg(long)]
     pub dry_run:bool,
+}
+
+#[derive(clap::Args)]
+pub struct SvgViewportArguments {
+    #[arg(long, value_name="FILE")]
+    pub input: String,
+    /// New private bundle; an existing destination is never reused.
+    #[arg(long, value_name="DIRECTORY")]
+    pub output_directory: String,
+    /// Explicit root dimension; width and height must be supplied together.
+    #[arg(long)]
+    pub width: Option<f64>,
+    #[arg(long)]
+    pub height: Option<f64>,
+    /// Optional square dimensions using the same viewport transformation.
+    /// Explicit width/height override the preset.
+    #[arg(long, value_parser=["icon-64","tile-512"])]
+    pub preset: Option<String>,
+    #[arg(long, default_value="px", value_parser=["px","user-units"])]
+    pub unit: String,
+    /// Known source coordinates when missing, or an assertion when already present.
+    #[arg(long, value_name="NUMBER", num_args=4, value_delimiter=',', allow_hyphen_values=true)]
+    pub source_view_box: Option<Vec<f64>>,
+    #[arg(long, default_value="preserve", value_parser=["preserve","meet","slice","stretch"])]
+    pub aspect: String,
+    #[arg(long, default_value="output.svg")]
+    pub output_name: String,
+    /// Emit the frozen native plan without publishing files.
+    #[arg(long)]
+    pub dry_run: bool,
 }

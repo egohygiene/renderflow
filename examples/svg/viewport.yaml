@@ -1,0 +1,24 @@
+# Authored, unqualified separate SVG viewport derivative.
+schema: renderflow/v2
+sources:
+  - id: source.mark
+    kind: artifact
+    path: mark.svg
+    format: svg
+    immutable: true
+targets:
+  exact:
+    - format: svg
+      requirement: required
+execution:
+  svg:
+    schema: renderflow.svg-build/v1
+    operation:
+      kind: viewport
+      settings:
+        width: {value: 64, unit: px}
+        height: {value: 64, unit: px}
+        aspect: preserve
+output:
+  bundle_root: viewport-64-output
+  collision: error

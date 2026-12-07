@@ -201,6 +201,18 @@
         "inert_local_svg_subset"
       ],
       "detail": "Built-in independent local SVG-to-PNG raster derivative through the native canonical-build adapter, direct CLI and shared SDK. Exact pixel dimensions, contain/cover/stretch, transparency/opaque background, physical-density metadata and bounded caller PNG text metadata bind the operation identity. Inert supported source vocabulary only; scripts, CSS, text/font resources, images, external references, clipping, gradients and unsupported geometry are refused. Captured source bytes are retained unchanged in a fresh no-replace bundle. Rasterization is lossy and not reversible to SVG; canonical PNG encoding does not imply vector preservation. Runtime, visual and platform qualification remain false."
+    },
+    {
+      "id": "svg.viewport.svg",
+      "implementation": "authored_unqualified",
+      "providers": [],
+      "required_configuration": [
+        "execution.svg",
+        "execution.svg.operation.kind=viewport",
+        "inert_local_svg_subset",
+        "explicit_source_viewbox_when_missing"
+      ],
+      "detail": "Built-in separate local SVG viewport derivative through the native canonical-build adapter, direct CLI and shared SDK. Only selected unqualified root width/height, explicit aspect policy and an explicitly supplied missing viewBox may change. A valid existing viewBox, artwork/path coordinates, metadata, namespaces, accessibility labels, IDs/references and all nonselected XML bytes are preserved. Supports bounded positive finite unitless/px dimensions; ambiguous source coordinates require caller information or refusal. This is not raster resampling, path-coordinate scaling, source replacement or an ordinary SVG-to-SVG graph self-edge. Even unchanged-byte derivatives retain their distinct frozen operation and lineage. Runtime, visual and platform qualification remain false."
     }
   ],
   "documentation": {
@@ -302,6 +314,15 @@
         "crates/renderflow-core/src/planning/build_svg.rs"
       ],
       "guide": "docs/svg.md"
+    },
+    "svg.viewport.svg": {
+      "sources": [
+        "crates/renderflow-core/src/image/svg/admission.rs",
+        "crates/renderflow-core/src/image/svg/viewport.rs",
+        "crates/renderflow-core/src/image/svg/build.rs",
+        "crates/renderflow-core/src/planning/build_svg.rs"
+      ],
+      "guide": "docs/user-guide/svg-viewport.md"
     }
   },
   "unsupported_directions": [

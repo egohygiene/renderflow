@@ -8,9 +8,10 @@ The following is a dated authored-source addition. The 9 November snapshot, its
 | Source | Direction | Surface and required policy | Evidence |
 | --- | --- | --- | --- |
 | Admitted local SVG | SVG → RGBA8 PNG, including explicit 1200×600 social card | Native CLI/SDK and canonical build with `execution.svg.operation.kind: raster`; supported inert source, explicit geometry/fit/background/DPI/metadata | Authored, unqualified; no reverse vector reconstruction or native/visual support claim |
+| Admitted local SVG | SVG -> separate SVG viewport derivative | Native CLI/SDK and canonical build with `execution.svg.operation.kind: viewport`; explicit unitless/px root dimensions/aspect, caller source viewBox when absent | Authored, unqualified; preserve valid viewBox, path coordinates and nonselected XML; no graph self-edge or raster resampling |
 
-See [the native SVG guide](../svg.md) and the catalog-backed
-[creative capability matrix](creative-capabilities.md). Tests and provider runs
+See [the native SVG raster guide](../svg.md), [viewport guide](svg-viewport.md)
+and the catalog-backed [creative capability matrix](creative-capabilities.md). Tests and provider runs
 for this addition are NOT RUN because the selected environment failed startup.
 The retained historical snapshot begins below; its observation date is not renewed.
 

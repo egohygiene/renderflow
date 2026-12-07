@@ -2,7 +2,7 @@
   "schema_version": "renderflow.creative-capabilities/v1",
   "catalog": {
     "path": "crates/renderflow-core/data/creative-routes.json",
-    "sha256": "9fe38124ecdd25abf463d86f767f7d0246ce38be6c21a3ae4ff2a3d8bafd8f40",
+    "sha256": "819c748dae0dbb2e8217a5aeebf857df7a263dc14f793d037d138f3f5e91ed1c",
     "schema_version": "renderflow.creative-route-catalog/v1",
     "profile": "creative-publishing"
   },
@@ -304,6 +304,27 @@
           "crates/renderflow-core/src/planning/build_svg.rs"
         ],
         "guide": "docs/svg.md"
+      }
+    },
+    {
+      "id": "svg.viewport.svg",
+      "implementation": "authored_unqualified",
+      "providers": [],
+      "required_configuration": [
+        "execution.svg",
+        "execution.svg.operation.kind=viewport",
+        "inert_local_svg_subset",
+        "explicit_source_viewbox_when_missing"
+      ],
+      "detail": "Built-in separate local SVG viewport derivative through the native canonical-build adapter, direct CLI and shared SDK. Only selected unqualified root width/height, explicit aspect policy and an explicitly supplied missing viewBox may change. A valid existing viewBox, artwork/path coordinates, metadata, namespaces, accessibility labels, IDs/references and all nonselected XML bytes are preserved. Supports bounded positive finite unitless/px dimensions; ambiguous source coordinates require caller information or refusal. This is not raster resampling, path-coordinate scaling, source replacement or an ordinary SVG-to-SVG graph self-edge. Even unchanged-byte derivatives retain their distinct frozen operation and lineage. Runtime, visual and platform qualification remain false.",
+      "documentation": {
+        "sources": [
+          "crates/renderflow-core/src/image/svg/admission.rs",
+          "crates/renderflow-core/src/image/svg/viewport.rs",
+          "crates/renderflow-core/src/image/svg/build.rs",
+          "crates/renderflow-core/src/planning/build_svg.rs"
+        ],
+        "guide": "docs/user-guide/svg-viewport.md"
       }
     }
   ],

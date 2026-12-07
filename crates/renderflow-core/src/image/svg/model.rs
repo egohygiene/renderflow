@@ -1,6 +1,7 @@
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use super::viewport::{ViewportSettings, VIEWPORT_PROVIDER};
 pub const SVG_POLICY_V1: &str = "renderflow.svg-build/v1";
 pub const SVG_PLAN_V1: &str = "renderflow.svg-plan/v1";
 pub const SVG_TOOL_ID: &str = "tool.renderflow-svg";
@@ -51,6 +52,7 @@ impl RasterSettings {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SvgOperation {
     Raster { settings: RasterSettings },
+    Viewport { settings: ViewportSettings },
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -61,15 +63,18 @@ pub struct SvgBuildPolicy {
 impl SvgBuildPolicy {
     pub fn validate(&self) -> Result<()> {
         ensure!(self.schema == SVG_POLICY_V1, "svg.build.schema: unsupported SVG build policy");
-        match &self.operation { SvgOperation::Raster { settings } => settings.validate() }
+        match &self.operation {
+            SvgOperation::Raster { settings } => settings.validate(),
+            SvgOperation::Viewport { settings } => settings.validate(),
+        }
     }
 }
 
 impl SvgOperation {
-    pub fn output_format(&self) -> &'static str { match self { Self::Raster{..} => "png" } }
-    pub fn capability(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.png" } }
-    pub fn provider_profile(&self) -> &'static str { match self { Self::Raster{..} => SVG_PROVIDER } }
-    pub fn validator(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.canonical_png" } }
+    pub fn output_format(&self) -> &'static str { match self { Self::Raster{..} => "png", Self::Viewport{..} => "svg" } }
+    pub fn capability(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.png", Self::Viewport{..} => "svg.viewport.svg" } }
+    pub fn provider_profile(&self) -> &'static str { match self { Self::Raster{..} => SVG_PROVIDER, Self::Viewport{..} => VIEWPORT_PROVIDER } }
+    pub fn validator(&self) -> &'static str { match self { Self::Raster{..} => "svg.raster.canonical_png", Self::Viewport{..} => "svg.viewport.inert_derivative" } }
 }
 
 impl TryFrom<String> for RasterFit {

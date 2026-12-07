@@ -18,7 +18,7 @@ use crate::evidence::verification::VerificationLimits;
 use crate::graph::{ArtifactForest, ForestBranch, ForestBranchState, ForestExecutionEvidence,
     ForestTargetExecution, ForestTargetOutcome, FOREST_EXECUTION_SCHEMA_V1};
 use crate::process::ProcessCancellationToken;
-use super::{admission, raster, SvgOperation, SVG_PLAN_V1, SVG_TOOL_ID, SVG_TRANSFORM_ID};
+use super::{admission, raster, viewport, SvgOperation, SVG_PLAN_V1, SVG_TOOL_ID, SVG_TRANSFORM_ID};
 
 #[derive(Debug, Clone)]
 pub struct SvgRequest {
@@ -46,6 +46,8 @@ pub struct SvgPlan {
     pub output_format: String,
     pub provider_profile: String,
     pub raster_geometry: Option<raster::RasterGeometry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub viewport_effect: Option<viewport::ViewportEffect>,
     pub limits: SvgLimits,
     pub intent_sha256: String,
     pub runtime_qualified: bool,
@@ -82,7 +84,8 @@ fn filename(value:&str,format:&str)->Result<()> {
     ensure!(value.len() <= 128 && !value.starts_with('.') && value.ends_with(&format!(".{format}"))
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)),
         "svg.output.name: choose a bounded plain filename with the operation's extension");
-    ensure!(!["source.svg","svg-plan.json","svg-run.json","build-plan.json","renderflow-run.json"].contains(&value), "svg.output.name: reserved evidence filename");
+    let folded=value.to_ascii_lowercase();
+    ensure!(!["source.svg","svg-plan.json","svg-run.json","build-plan.json","renderflow-run.json"].contains(&folded.as_str()), "svg.output.name: reserved evidence filename");
     let stem=value.split('.').next().unwrap_or_default().to_ascii_uppercase();
     ensure!(!matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL"|"COM1"|"COM2"|"COM3"|"COM4"|"COM5"|"COM6"|"COM7"|"COM8"|"COM9"|"LPT1"|"LPT2"|"LPT3"|"LPT4"|"LPT5"|"LPT6"|"LPT7"|"LPT8"|"LPT9"),
         "svg.output.name: reserved portable filename");
@@ -106,8 +109,14 @@ pub fn resolve(request:SvgRequest,limits:SvgLimits)->Result<ResolvedSvg> {
     ensure!(bytes.len() <= admission::MAX_INPUT_BYTES, "svg.source.bytes: input grew beyond its bound");
     let document=admission::parse_document(&bytes)?;
     let geometry=admission::inspect_document(&document)?;
-    let (format,raster_geometry)=match &request.operation {
-        SvgOperation::Raster{settings} => ("png",Some(raster::plan(&bytes,settings)?)),
+    let (format,raster_geometry,viewport_effect)=match &request.operation {
+        SvgOperation::Raster{settings} => ("png",Some(raster::plan(&bytes,settings)?),None),
+        SvgOperation::Viewport{settings} => {
+            let prepared=viewport::prepare(&bytes,settings)?;
+            ensure!(prepared.bytes.len() as u64 <= limits.max_output_bytes,
+                "svg.viewport.output_budget: predicted derivative exceeds selected output bound");
+            ("svg",None,Some(prepared.effect))
+        }
     };
     filename(&request.output_name,format)?;
     let source_sha256=digest(&bytes);
@@ -118,7 +127,7 @@ pub fn resolve(request:SvgRequest,limits:SvgLimits)->Result<ResolvedSvg> {
     let provider_profile=request.operation.provider_profile();
     let plan=SvgPlan{schema:SVG_PLAN_V1.to_owned(),source_sha256,source_bytes:bytes.len() as u64,geometry,
         operation:request.operation,output_name:request.output_name,output_format:format.to_owned(),
-        provider_profile:provider_profile.to_owned(),raster_geometry,limits,intent_sha256,
+        provider_profile:provider_profile.to_owned(),raster_geometry,viewport_effect,limits,intent_sha256,
         runtime_qualified:false,review_required:true};
     let snapshot=SourceSnapshot{requested:request.input,root,relative,metadata:before,bytes};
     let resolved=ResolvedSvg{plan,snapshot};
@@ -138,7 +147,9 @@ pub fn forest(plan:&SvgPlan)->ArtifactForest {
             route:None}],..ArtifactForest::default()}
 }
 pub fn fidelity(operation:&SvgOperation)->FidelityDeclaration {
-    match operation {SvgOperation::Raster{..}=>FidelityDeclaration::Lossy}
+    match operation {
+        SvgOperation::Raster{..}|SvgOperation::Viewport{..}=>FidelityDeclaration::Lossy,
+    }
 }
 fn check(cancellation:&ProcessCancellationToken)->Result<()> {
     ensure!(!cancellation.is_cancelled(),"svg.execution.cancelled: no completion receipt published");Ok(())
@@ -152,6 +163,12 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
     let bytes=match &resolved.plan.operation {
         SvgOperation::Raster{settings}=>raster::render(&resolved.snapshot.bytes,settings,
             resolved.plan.raster_geometry.as_ref().context("svg.plan.geometry: missing raster geometry")?,cancellation)?,
+        SvgOperation::Viewport{settings}=>{
+            let prepared=viewport::prepare(&resolved.snapshot.bytes,settings)?;
+            ensure!(Some(&prepared.effect)==resolved.plan.viewport_effect.as_ref(),
+                "svg.viewport.plan_changed: root effects differ from the frozen plan");
+            prepared.bytes
+        }
     };
     check(cancellation)?;
     ensure!(bytes.len() as u64 <= resolved.plan.limits.max_output_bytes,

@@ -63,21 +63,35 @@ pub(super) fn resolve(loaded:LoadedSpec,request:&PlanningRequest)->Result<Resolv
             "qualification":"authored_unqualified"}));
     forest.identity=format!("sha256:{}",sha256_serialized(&forest.policy)?.value);
     let output=native.plan().output_format.clone();
-    let edge=PlanEdge{from:"svg".to_owned(),to:output.clone(),cost:1.0,quality:0.5,
-        input_kind:"single".to_owned(),edge_type:EdgeType::Lossy,
-        provider_id:Some(svg::SVG_TOOL_ID.to_owned()),capability_id:Some(native.plan().operation.capability().to_owned()),
-        required_provider_ids:Vec::new(),variant_id:Some("native_svg_v1".to_owned()),
-        evidence:BTreeMap::from([("provider_profile".to_owned(),native.plan().provider_profile.clone()),
-            ("native_intent_sha256".to_owned(),native.plan().intent_sha256.clone()),
-            ("quality_meaning".to_owned(),"conservative declaration; no perceptual qualification".to_owned())])};
-    let plan=ExecutionPlan{source:"svg".to_owned(),targets:vec![output.clone()],optimization:"native_exact".to_owned(),
-        nodes:vec![PlanNode{format:"svg".to_owned(),node_type:NodeType::Source},
-            PlanNode{format:output,node_type:NodeType::Output}],
-        edges:vec![edge.clone()],waves:vec![ExecutionWave{index:1,edges:vec![edge]}],
-        metadata:ExecutionMetadata{total_nodes:2,total_edges:1,execution_depth:1,execution_waves:1,
-            estimated_cost:1.0,estimated_quality:0.5,reused_intermediates:0,output_count:1},
+    // A same-format operation remains explicit in the native artifact forest.
+    // The format projection contains no invented self-edge or generic DAG wave.
+    let same_format=output=="svg";
+    let (nodes,edges,waves,metadata)=if same_format {
+        (vec![PlanNode{format:"svg".to_owned(),node_type:NodeType::Source}],Vec::new(),Vec::new(),
+            ExecutionMetadata{total_nodes:1,total_edges:0,execution_depth:0,execution_waves:0,
+                estimated_cost:0.0,estimated_quality:1.0,reused_intermediates:0,output_count:1})
+    } else {
+        let edge=PlanEdge{from:"svg".to_owned(),to:output.clone(),cost:1.0,quality:0.5,
+            input_kind:"single".to_owned(),edge_type:EdgeType::Lossy,
+            provider_id:Some(svg::SVG_TOOL_ID.to_owned()),capability_id:Some(native.plan().operation.capability().to_owned()),
+            required_provider_ids:Vec::new(),variant_id:Some("native_svg_v1".to_owned()),
+            evidence:BTreeMap::from([("provider_profile".to_owned(),native.plan().provider_profile.clone()),
+                ("native_intent_sha256".to_owned(),native.plan().intent_sha256.clone()),
+                ("quality_meaning".to_owned(),"conservative declaration; no perceptual qualification".to_owned())])};
+        (vec![PlanNode{format:"svg".to_owned(),node_type:NodeType::Source},
+            PlanNode{format:output.clone(),node_type:NodeType::Output}],
+            vec![edge.clone()],vec![ExecutionWave{index:1,edges:vec![edge]}],
+            ExecutionMetadata{total_nodes:2,total_edges:1,execution_depth:1,execution_waves:1,
+                estimated_cost:1.0,estimated_quality:0.5,reused_intermediates:0,output_count:1})
+    };
+    let plan=ExecutionPlan{source:"svg".to_owned(),targets:vec![output],optimization:"native_exact".to_owned(),
+        nodes,edges,waves,metadata,
         diagnostics:vec![crate::graph::execution_plan::PlanDiagnostic{level:DiagnosticLevel::Info,
-            message:"Explicit bounded native SVG operation; runtime and visual quality remain unqualified".to_owned()}],
+            message:if same_format {
+                "Explicit viewport transformation selected; inspect its native settings, effects and source lineage in the artifact forest. Runtime and visual quality remain unqualified.".to_owned()
+            } else {
+                "Explicit bounded native SVG operation; runtime and visual quality remain unqualified".to_owned()
+            }}],
         source_artifact:None,source_collection:None,toolchain:None,artifact_forest:Some(forest)};
     Ok(ResolvedSvgBuild{native,plan,spec,source_version:loaded.source_version,source_path,output_root,
         cancellation:ProcessCancellationToken::new()})
@@ -129,7 +143,7 @@ fn unexecuted(resolved:&ResolvedSvgBuild,state:RunState)->Result<RunManifest> {
             outputs:if state==RunState::Planned{vec![resolved.native.plan().output_name.clone()]}else{Vec::new()},artifacts:Vec::new()},
         steps:Vec::new(),diagnostics:vec![ExecutionDiagnostic{severity:DiagnosticSeverity::Info,
             code:"svg.build.unexecuted".to_owned(),step_id:None,
-            message:"No rendering, output/cache access, artifact validation, publication or platform qualification occurred".to_owned()}],
+            message:"No artifacts were published and no runtime/platform qualification is established; this receipt records planning or cancellation only".to_owned()}],
         toolchain:None,artifact_forest:Some(forest)})
 }
 fn result(resolved:&ResolvedSvgBuild,manifest:RunManifest,manifest_path:Option<String>,outputs:Vec<String>)->CanonicalExecutionResult {

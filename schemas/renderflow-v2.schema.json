@@ -2337,20 +2337,40 @@
       "additionalProperties": false,
       "properties": {
         "operation": {
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "const": "raster"
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "raster"
+                },
+                "settings": {
+                  "$ref": "#/$defs/svgRasterSettings"
+                }
+              },
+              "required": [
+                "kind",
+                "settings"
+              ],
+              "type": "object"
             },
-            "settings": {
-              "$ref": "#/$defs/svgRasterSettings"
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "viewport"
+                },
+                "settings": {
+                  "$ref": "#/$defs/svgViewportSettings"
+                }
+              },
+              "required": [
+                "kind",
+                "settings"
+              ],
+              "type": "object"
             }
-          },
-          "required": [
-            "kind",
-            "settings"
-          ],
-          "type": "object"
+          ]
         },
         "schema": {
           "const": "renderflow.svg-build/v1"
@@ -2422,6 +2442,87 @@
           "maximum": 8192,
           "minimum": 1,
           "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "svgViewportDimension": {
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "enum": [
+            "user_units",
+            "px"
+          ]
+        },
+        "value": {
+          "maximum": 10000000,
+          "minimum": 1e-6,
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "svgViewportSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect": {
+          "default": "preserve",
+          "enum": [
+            "preserve",
+            "meet",
+            "slice",
+            "stretch"
+          ]
+        },
+        "height": {
+          "$ref": "#/$defs/svgViewportDimension"
+        },
+        "source_view_box": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "maximum": 10000000,
+                  "minimum": -10000000,
+                  "type": "number"
+                },
+                {
+                  "maximum": 10000000,
+                  "minimum": -10000000,
+                  "type": "number"
+                },
+                {
+                  "maximum": 10000000,
+                  "minimum": 1e-6,
+                  "type": "number"
+                },
+                {
+                  "maximum": 10000000,
+                  "minimum": 1e-6,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ]
+        },
+        "width": {
+          "$ref": "#/$defs/svgViewportDimension"
         }
       },
       "required": [
@@ -3123,6 +3224,108 @@
         ]
       },
       "then": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "execution": {
+                  "properties": {
+                    "svg": {
+                      "properties": {
+                        "operation": {
+                          "properties": {
+                            "kind": {
+                              "const": "raster"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "operation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "svg"
+                  ]
+                }
+              },
+              "required": [
+                "execution"
+              ]
+            },
+            "then": {
+              "properties": {
+                "targets": {
+                  "properties": {
+                    "exact": {
+                      "items": {
+                        "properties": {
+                          "format": {
+                            "const": "png"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "execution": {
+                  "properties": {
+                    "svg": {
+                      "properties": {
+                        "operation": {
+                          "properties": {
+                            "kind": {
+                              "const": "viewport"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "operation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "svg"
+                  ]
+                }
+              },
+              "required": [
+                "execution"
+              ]
+            },
+            "then": {
+              "properties": {
+                "targets": {
+                  "properties": {
+                    "exact": {
+                      "items": {
+                        "properties": {
+                          "format": {
+                            "const": "svg"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "execution": {
             "$comment": "Rust native SVG admission additionally rejects every non-default unsupported execution field and enforces pixel/storage and tool/transform gates; declarations do not establish platform qualification.",
@@ -3265,7 +3468,10 @@
                       "type": "null"
                     },
                     "format": {
-                      "const": "png"
+                      "enum": [
+                        "png",
+                        "svg"
+                      ]
                     },
                     "id": {
                       "type": "null"
