@@ -9,7 +9,7 @@ use std::sync::{atomic::AtomicBool, Arc};
 use anyhow::{Context, Result};
 
 use super::{
-    build_briefing, build_composition, build_presentation, CanonicalExecutionResult,
+    build_briefing, build_composition, build_presentation, build_svg, CanonicalExecutionResult,
     PlanningRequest, ResolvedExecution,
 };
 use crate::graph::ExecutionPlan;
@@ -23,6 +23,7 @@ pub struct ResolvedBuild {
 }
 
 enum Backend {
+    Svg(Box<build_svg::ResolvedSvgBuild>),
     Graph(Box<ResolvedExecution>),
     Composition(Box<build_composition::ResolvedCompositionBuild>),
     Presentation(Box<build_presentation::ResolvedPresentationBuild>),
@@ -33,6 +34,7 @@ impl ResolvedBuild {
     pub fn plan(&self) -> &ExecutionPlan {
         match &self.backend {
             Backend::Graph(value) => value.plan(),
+            Backend::Svg(value) => value.plan(),
             Backend::Composition(value) => value.plan(),
             Backend::Presentation(value) => value.plan(),
             Backend::Briefing(value) => value.plan(),
@@ -42,6 +44,7 @@ impl ResolvedBuild {
     pub fn spec(&self) -> &SpecV2 {
         match &self.backend {
             Backend::Graph(value) => value.spec(),
+            Backend::Svg(value) => value.spec(),
             Backend::Composition(value) => value.spec(),
             Backend::Presentation(value) => value.spec(),
             Backend::Briefing(value) => value.spec(),
@@ -51,6 +54,7 @@ impl ResolvedBuild {
     pub fn source_version(&self) -> SourceSpecVersion {
         match &self.backend {
             Backend::Graph(value) => value.source_version(),
+            Backend::Svg(value) => value.source_version(),
             Backend::Composition(value) => value.source_version(),
             Backend::Presentation(value) => value.source_version(),
             Backend::Briefing(value) => value.source_version(),
@@ -60,6 +64,7 @@ impl ResolvedBuild {
     pub fn source_path(&self) -> &Path {
         match &self.backend {
             Backend::Graph(value) => value.source_path(),
+            Backend::Svg(value) => value.source_path(),
             Backend::Composition(value) => value.source_path(),
             Backend::Presentation(value) => value.source_path(),
             Backend::Briefing(value) => value.source_path(),
@@ -78,7 +83,7 @@ impl ResolvedBuild {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
-            Backend::Composition(_) | Backend::Presentation(_) | Backend::Briefing(_) => self
+            Backend::Svg(_) | Backend::Composition(_) | Backend::Presentation(_) | Backend::Briefing(_) => self
                 .spec()
                 .targets
                 .exact
@@ -93,7 +98,7 @@ impl ResolvedBuild {
     pub fn graph(&self) -> Result<&ResolvedExecution> {
         match &self.backend {
             Backend::Graph(value) => Ok(value),
-            Backend::Composition(_) | Backend::Presentation(_) | Backend::Briefing(_) => anyhow::bail!(
+            Backend::Svg(_) | Backend::Composition(_) | Backend::Presentation(_) | Backend::Briefing(_) => anyhow::bail!(
                 "native.build.graph_only: generic DAG/checkpoint operations do not apply to frozen native builds; use their plan forest"
             ),
         }
@@ -110,6 +115,7 @@ impl ResolvedBuild {
     pub fn predicted_output_paths(&self) -> Result<Vec<PathBuf>> {
         match &self.backend {
             Backend::Graph(value) => value.predicted_output_paths(),
+            Backend::Svg(value) => value.predicted_output_paths(),
             Backend::Composition(value) => value.predicted_output_paths(),
             Backend::Presentation(value) => value.predicted_output_paths(),
             Backend::Briefing(value) => value.predicted_output_paths(),
@@ -122,7 +128,8 @@ impl ResolvedBuild {
         }
         self.backend = match self.backend {
             Backend::Graph(value) => Backend::Graph(Box::new((*value).with_resume(resume))),
-            value @ Backend::Composition(_)
+            value @ Backend::Svg(_)
+            | value @ Backend::Composition(_)
             | value @ Backend::Presentation(_)
             | value @ Backend::Briefing(_) => value,
         };
@@ -134,6 +141,7 @@ impl ResolvedBuild {
             Backend::Graph(value) => {
                 Backend::Graph(Box::new((*value).with_cancellation_flag(cancellation)))
             }
+            Backend::Svg(value) => Backend::Svg(Box::new((*value).with_cancellation_flag(cancellation))),
             Backend::Composition(value) => {
                 Backend::Composition(Box::new((*value).with_cancellation_flag(cancellation)))
             }
@@ -152,7 +160,8 @@ impl ResolvedBuild {
             Backend::Graph(value) => {
                 Backend::Graph(Box::new((*value).with_speech_observer(observer)))
             }
-            value @ Backend::Composition(_)
+            value @ Backend::Svg(_)
+            | value @ Backend::Composition(_)
             | value @ Backend::Presentation(_)
             | value @ Backend::Briefing(_) => value,
         };
@@ -192,6 +201,8 @@ pub fn resolve(request: PlanningRequest) -> Result<ResolvedBuild> {
         .any(|source| source.kind == SourceKind::Briefing)
     {
         Backend::Briefing(Box::new(build_briefing::resolve(loaded, &request)?))
+    } else if loaded.spec.execution.svg.is_some() {
+        Backend::Svg(Box::new(build_svg::resolve(loaded, &request)?))
     } else {
         Backend::Graph(Box::new(super::resolve_loaded(request, loaded)?))
     };
@@ -201,6 +212,7 @@ pub fn resolve(request: PlanningRequest) -> Result<ResolvedBuild> {
 pub fn execute(resolved: ResolvedBuild, dry_run: bool) -> Result<CanonicalExecutionResult> {
     match resolved.backend {
         Backend::Graph(value) => super::execute(*value, dry_run),
+        Backend::Svg(value) => build_svg::execute(*value, dry_run),
         Backend::Composition(value) => build_composition::execute(*value, dry_run),
         Backend::Presentation(value) => build_presentation::execute(*value, dry_run),
         Backend::Briefing(value) => build_briefing::execute(*value, dry_run),
@@ -210,6 +222,7 @@ pub fn execute(resolved: ResolvedBuild, dry_run: bool) -> Result<CanonicalExecut
 pub fn cancelled(resolved: ResolvedBuild) -> Result<CanonicalExecutionResult> {
     match resolved.backend {
         Backend::Graph(value) => super::cancelled(*value),
+        Backend::Svg(value) => build_svg::cancelled(*value),
         Backend::Composition(value) => build_composition::cancelled(*value),
         Backend::Presentation(value) => build_presentation::cancelled(*value),
         Backend::Briefing(value) => build_briefing::cancelled(*value),

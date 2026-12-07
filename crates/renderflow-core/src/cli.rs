@@ -53,6 +53,14 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Bounded local SVG derivatives; source files are retained and never modified.
+    #[command(subcommand_required=true, arg_required_else_help=true)]
+    Svg {
+        #[command(subcommand)]
+        subcommand: SvgCommands,
+    },
+
+
     /// Local generated support metadata, with no raw logs or media conversion.
     Diagnostics {
         #[command(subcommand)]
@@ -2115,4 +2123,42 @@ mod screenplay_cli_tests {
         }) if package_root == "/opt/afterwriting"));
         assert!(Cli::try_parse_from(["renderflow", "screenplay", "package-fingerprint"]).is_err());
     }
+}
+
+#[derive(Subcommand)]
+pub enum SvgCommands {
+    /// Rasterize the admitted inert SVG subset into a separate canonical PNG bundle.
+    /// No network, fonts, images, scripts, CSS, gradients, clipping or implicit resources.
+    Raster(SvgRasterArguments),
+}
+#[derive(clap::Args)]
+pub struct SvgRasterArguments {
+    #[arg(long, value_name="FILE")]
+    pub input:String,
+    /// New bundle directory with an existing parent; existing destinations refuse.
+    #[arg(long, value_name="DIRECTORY")]
+    pub output_directory:String,
+    /// Exact pixel canvas; supply both dimensions unless using social-card.
+    #[arg(long)]
+    pub width:Option<u32>,
+    #[arg(long)]
+    pub height:Option<u32>,
+    /// Non-branded 1200x600 canvas; explicit dimensions may override it.
+    #[arg(long, value_parser=["social-card"])]
+    pub preset:Option<String>,
+    #[arg(long, default_value="contain", value_parser=["contain","cover","stretch"])]
+    pub fit:String,
+    #[arg(long, default_value="transparent")]
+    pub background:String,
+    /// PNG physical-density metadata; pixel dimensions remain exact.
+    #[arg(long, default_value="96")]
+    pub dpi:u32,
+    /// Caller-owned PNG text metadata, repeatable: Title/Description/Author/Copyright.
+    #[arg(long, value_name="KEY=VALUE")]
+    pub metadata:Vec<String>,
+    #[arg(long, default_value="output.png")]
+    pub output_name:String,
+    /// Emit the frozen JSON plan without creating output/cache state.
+    #[arg(long)]
+    pub dry_run:bool,
 }

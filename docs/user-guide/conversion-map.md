@@ -1,5 +1,19 @@
 # Renderflow conversion map
 
+## Native SVG candidate supplement — 7 December 2026
+
+The following is a dated authored-source addition. The 9 November snapshot, its
+656 ordinary declarations, and its linked HTML/CSV/JSON inventories below remain unchanged.
+
+| Source | Direction | Surface and required policy | Evidence |
+| --- | --- | --- | --- |
+| Admitted local SVG | SVG → RGBA8 PNG, including explicit 1200×600 social card | Native CLI/SDK and canonical build with `execution.svg.operation.kind: raster`; supported inert source, explicit geometry/fit/background/DPI/metadata | Authored, unqualified; no reverse vector reconstruction or native/visual support claim |
+
+See [the native SVG guide](../svg.md) and the catalog-backed
+[creative capability matrix](creative-capabilities.md). Tests and provider runs
+for this addition are NOT RUN because the selected environment failed startup.
+The retained historical snapshot begins below; its observation date is not renewed.
+
 Source snapshot: **9 November 2026**, main commit
 [`9bfb494`](https://github.com/egohygiene/renderflow/tree/9bfb49446f6cf570af01e33412b48cbd4ff03763).
 

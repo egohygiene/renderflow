@@ -1,0 +1,29 @@
+# Authored, unqualified native SVG example; source paths/output roots are config-relative.
+schema: renderflow/v2
+sources:
+  - id: source.mark
+    kind: artifact
+    path: mark.svg
+    format: svg
+    immutable: true
+targets:
+  exact:
+    - format: png
+      requirement: required
+execution:
+  svg:
+    schema: renderflow.svg-build/v1
+    operation:
+      kind: raster
+      settings:
+        width: 1200
+        height: 600
+        fit: contain
+        background: transparent
+        dpi: 96
+        metadata:
+          Title: Generated red rectangle
+          Author: Synthetic MIT example
+output:
+  bundle_root: social-card-output
+  collision: error

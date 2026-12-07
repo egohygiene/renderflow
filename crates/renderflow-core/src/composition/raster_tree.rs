@@ -22,8 +22,14 @@ pub(crate) fn validate_tree(tree: &usvg::Tree, dpi: u32, width: u32, height: u32
         (36..=600).contains(&dpi) && width > 0 && height > 0,
         "composition.raster.tree_geometry: invalid raster preflight dimensions or resolution"
     );
+    validate_transform(tree, tiny_skia::Transform::from_scale(dpi as f32 / 72.0, dpi as f32 / 72.0), width, height)
+}
+
+/// Reuse the same conservative surface budget with an explicitly selected transform.
+/// This does not broaden composition's source or paint profile.
+pub(crate) fn validate_transform(tree: &usvg::Tree, transform: tiny_skia::Transform, width: u32, height: u32) -> Result<()> {
     ensure!(
-        width <= 8192
+        width > 0 && height > 0 && width <= 8192
             && height <= 8192
             && u64::from(width) * u64::from(height) <= MAX_SOURCE_PIXELS,
         "composition.raster.tree_geometry: output exceeds the 8192-axis/16-Mpixel profile"
@@ -32,7 +38,6 @@ pub(crate) fn validate_tree(tree: &usvg::Tree, dpi: u32, width: u32, height: u32
         tree.filters().is_empty() && tree.masks().is_empty(),
         "composition.raster.tree_unsupported: filters and masks are unavailable in the PNG profile"
     );
-    let scale = dpi as f32 / 72.0;
     let surface = Surface { width, height };
     let mut budget = Budget {
         width_limit: width + 8,
@@ -42,7 +47,7 @@ pub(crate) fn validate_tree(tree: &usvg::Tree, dpi: u32, width: u32, height: u32
     };
     budget.children(
         tree.root(),
-        tiny_skia::Transform::from_scale(scale, scale),
+        transform,
         surface,
         surface,
         surface.rgba_bytes(),

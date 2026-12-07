@@ -6,7 +6,7 @@ generated from [the shared route catalog](https://github.com/egohygiene/renderfl
 embeds the same declarations. Edit the catalog and regenerate these files;
 do not maintain a separate capability table by hand.
 
-The catalog declares **14 routes**: 14 `authored_unqualified`.
+The catalog declares **15 routes**: 15 `authored_unqualified`.
 Authored capability declarations shared with creative doctor, not local provider observations or proof that a configured execution will succeed. No conversion, inference, installation, or discovery is performed when generating this matrix.
 
 `authored_unqualified` means code exists for the stated scope; runtime
@@ -34,6 +34,7 @@ surface, full configuration contract, bounds, and evidence to retain.
 | `subtitle.convert.plain` | `authored_unqualified` | No external provider | [Guide](subtitles.md) |
 | `subtitle.extract.plain` | `authored_unqualified` | `tool.ffprobe`, `tool.ffmpeg` | [Guide](subtitles.md#inspect-and-extract-existing-subtitle-streams) |
 | `subtitle.streams.inspect` | `authored_unqualified` | `tool.ffprobe` | [Guide](subtitles.md#inspect-and-extract-existing-subtitle-streams) |
+| `svg.raster.png` | `authored_unqualified` | No external provider | [Guide](../svg.md) |
 
 Provider IDs refer to the selected declarations in the
 [tool registry](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/data/tool-registry.yaml).
@@ -224,6 +225,18 @@ Declared requirements:
 - `supported_local_container`
 
 Sources: [crates/renderflow-core/src/timed_text/provider.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/timed_text/provider.rs).
+
+### `svg.raster.png`
+
+Built-in independent local SVG-to-PNG raster derivative through the native canonical-build adapter, direct CLI and shared SDK. Exact pixel dimensions, contain/cover/stretch, transparency/opaque background, physical-density metadata and bounded caller PNG text metadata bind the operation identity. Inert supported source vocabulary only; scripts, CSS, text/font resources, images, external references, clipping, gradients and unsupported geometry are refused. Captured source bytes are retained unchanged in a fresh no-replace bundle. Rasterization is lossy and not reversible to SVG; canonical PNG encoding does not imply vector preservation. Runtime, visual and platform qualification remain false.
+
+Declared requirements:
+
+- `execution.svg`
+- `execution.svg.operation.kind=raster`
+- `inert_local_svg_subset`
+
+Sources: [crates/renderflow-core/src/image/svg/admission.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/admission.rs); [crates/renderflow-core/src/image/svg/raster.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/raster.rs); [crates/renderflow-core/src/image/svg/build.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/build.rs); [crates/renderflow-core/src/planning/build_svg.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/planning/build_svg.rs).
 
 ## Explicitly unsupported claims and directions
 

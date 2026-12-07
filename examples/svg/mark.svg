@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -1 40 20" role="img" aria-labelledby="title description">
+  <title id="title">Generated red rectangle</title>
+  <desc id="description">Independent MIT example with a nonzero source origin and a two-to-one aspect ratio.</desc>
+  <rect x="-2" y="-1" width="40" height="20" fill="#e64545"/>
+</svg>

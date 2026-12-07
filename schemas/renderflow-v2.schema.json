@@ -1,65 +1,5 @@
 {
   "$defs": {
-    "audioValidation": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "profile",
-        "ffmpeg",
-        "ffprobe"
-      ],
-      "properties": {
-        "profile": {
-          "const": "pcm-delivery-ffmpeg-8.0.1-v1"
-        },
-        "ffmpeg": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "path",
-            "sha256"
-          ],
-          "properties": {
-            "path": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096
-            },
-            "sha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
-        },
-        "ffprobe": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "path",
-            "sha256"
-          ],
-          "properties": {
-            "path": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096
-            },
-            "sha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
-        }
-      }
-    },
-    "briefingBuildPolicy": {"type": "object", "additionalProperties": false, "properties": {"allow_draft": {"type": "boolean", "default": false}}},
-    "briefingSource": {
-      "required": ["kind", "path"],
-      "properties": {
-        "kind": {"const": "briefing"}, "path": {"type": "string", "minLength": 1}, "uri": {"type": "null"}, "members": {"maxItems": 0},
-        "sha256": {"type": "null"}, "geometry": {"type": "null"}, "format": {"type": "null"}, "media_type": {"type": "null"}, "role": {"type": "null"}, "detect": {"const": true}, "immutable": {"const": true}
-      }
-    },
     "accessibilityMetadata": {
       "additionalProperties": false,
       "properties": {
@@ -106,6 +46,110 @@
       },
       "type": "object"
     },
+    "audioValidation": {
+      "additionalProperties": false,
+      "properties": {
+        "ffmpeg": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "ffprobe": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "profile": {
+          "const": "pcm-delivery-ffmpeg-8.0.1-v1"
+        }
+      },
+      "required": [
+        "profile",
+        "ffmpeg",
+        "ffprobe"
+      ],
+      "type": "object"
+    },
+    "briefingBuildPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_draft": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "briefingSource": {
+      "properties": {
+        "detect": {
+          "const": true
+        },
+        "format": {
+          "type": "null"
+        },
+        "geometry": {
+          "type": "null"
+        },
+        "immutable": {
+          "const": true
+        },
+        "kind": {
+          "const": "briefing"
+        },
+        "media_type": {
+          "type": "null"
+        },
+        "members": {
+          "maxItems": 0
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "type": "null"
+        },
+        "sha256": {
+          "type": "null"
+        },
+        "uri": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ]
+    },
     "budgets": {
       "additionalProperties": false,
       "properties": {
@@ -139,6 +183,331 @@
         }
       },
       "type": "object"
+    },
+    "compositionBuildPolicy": {
+      "additionalProperties": false,
+      "description": "Native composition settings. Omission selects all declared locales and fixed renderer defaults. Settings only affect matching selected output formats; invalid selected renderer settings become branch-local diagnostics.",
+      "properties": {
+        "cache_directory": {
+          "description": "Optional local terminal-output cache, resolved relative to the configuration directory. Parent traversal and symlink components are refused.",
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "locales": {
+          "$ref": "#/$defs/compositionLocales",
+          "default": {
+            "mode": "all_declared"
+          }
+        },
+        "pdf": {
+          "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/pdfSettings"
+        },
+        "raster": {
+          "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/rasterSettings"
+        }
+      },
+      "type": "object"
+    },
+    "compositionEmptySelectors": {
+      "additionalProperties": {
+        "maxItems": 0,
+        "type": "array"
+      }
+    },
+    "compositionExecution": {
+      "description": "Only native composition settings and explicit local/offline requirements are configurable. Other execution fields must retain their ordinary defaults; runtime/visual qualification is not asserted.",
+      "properties": {
+        "ai": {
+          "const": "deny"
+        },
+        "budgets": {
+          "additionalProperties": {
+            "type": "null"
+          }
+        },
+        "derivative_planning": {
+          "properties": {
+            "max_candidates": {
+              "const": 10000
+            },
+            "max_hops": {
+              "const": 8
+            },
+            "max_loss": {
+              "type": "null"
+            },
+            "schema": {
+              "const": "renderflow/derivative-policy-v1"
+            }
+          }
+        },
+        "fixed_layout_epub": {
+          "type": "null"
+        },
+        "hygiene_policy": {
+          "type": "null"
+        },
+        "lyrics": {
+          "type": "null"
+        },
+        "max_parallel": {
+          "const": 1
+        },
+        "minimum_fidelity": {
+          "type": "null"
+        },
+        "network": {
+          "const": "deny"
+        },
+        "optimization": {
+          "const": "balanced"
+        },
+        "presentation": {
+          "type": "null"
+        },
+        "print_pdf_interior": {
+          "type": "null"
+        },
+        "publication_policy": {
+          "type": "null"
+        },
+        "redaction_policy": {
+          "type": "null"
+        },
+        "reject_loss_classes": {
+          "maxItems": 0
+        },
+        "requirements": {
+          "properties": {
+            "deterministic": {
+              "const": false
+            }
+          }
+        },
+        "retry_policy": {
+          "type": "null"
+        },
+        "screenplay": {
+          "type": "null"
+        },
+        "screenplay_body": {
+          "type": "null"
+        },
+        "screenplay_pdf": {
+          "type": "null"
+        },
+        "screenplay_recovery": {
+          "type": "null"
+        },
+        "speech": {
+          "type": "null"
+        },
+        "subtitles": {
+          "type": "null"
+        },
+        "timeout_policy": {
+          "type": "null"
+        },
+        "tools": {
+          "additionalProperties": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "transforms": {
+          "additionalProperties": {
+            "maxItems": 0,
+            "type": "array"
+          }
+        },
+        "validation": {
+          "properties": {
+            "allow_unavailable": {
+              "const": false
+            },
+            "failure_mode": {
+              "const": "branch_local"
+            },
+            "required": {
+              "const": true
+            },
+            "validators": {
+              "maxItems": 0
+            }
+          }
+        }
+      }
+    },
+    "compositionLocales": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "const": "all_declared"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "locale": {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "mode": {
+              "const": "exact"
+            }
+          },
+          "required": [
+            "mode",
+            "locale"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "locales": {
+              "items": {
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "maxItems": 64,
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "mode": {
+              "const": "subset"
+            }
+          },
+          "required": [
+            "mode",
+            "locales"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "compositionSource": {
+      "description": "One local composition manifest; assets, content and fonts are declared and pinned inside its package. Paths resolve relative to the configuration directory. Parent traversal and symlink components are refused.",
+      "properties": {
+        "detect": {
+          "const": true
+        },
+        "format": {
+          "type": "null"
+        },
+        "geometry": {
+          "type": "null"
+        },
+        "kind": {
+          "const": "composition"
+        },
+        "media_type": {
+          "type": "null"
+        },
+        "members": {
+          "maxItems": 0
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "type": "null"
+        },
+        "sha256": {
+          "type": "null"
+        },
+        "uri": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ]
+    },
+    "compositionTargets": {
+      "properties": {
+        "all_reachable": {
+          "const": false
+        },
+        "exact": {
+          "items": {
+            "properties": {
+              "capability": {
+                "type": "null"
+              },
+              "family": {
+                "type": "null"
+              },
+              "format": {
+                "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/output"
+              },
+              "id": {
+                "type": "null"
+              },
+              "options": {
+                "maxProperties": 0
+              },
+              "preset": {
+                "type": "null"
+              },
+              "provider": {
+                "type": "null"
+              },
+              "requirement": {
+                "const": "required"
+              },
+              "role": {
+                "type": "null"
+              },
+              "template": {
+                "type": "null"
+              },
+              "transform": {
+                "type": "null"
+              },
+              "variant": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "exclude": {
+          "$ref": "#/$defs/compositionEmptySelectors"
+        },
+        "include": {
+          "$ref": "#/$defs/compositionEmptySelectors"
+        },
+        "intermediates": {
+          "const": "cache_only"
+        },
+        "profiles": {
+          "maxItems": 0
+        }
+      },
+      "required": [
+        "exact"
+      ]
     },
     "contentRedaction": {
       "additionalProperties": false,
@@ -188,8 +557,8 @@
           "type": "integer"
         },
         "max_loss": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -205,6 +574,27 @@
     "executionPolicy": {
       "additionalProperties": false,
       "properties": {
+        "ai": {
+          "default": "deny",
+          "enum": [
+            "deny",
+            "local_only",
+            "allow"
+          ]
+        },
+        "briefing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/briefingBuildPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "budgets": {
+          "$ref": "#/$defs/budgets"
+        },
         "composition": {
           "anyOf": [
             {
@@ -214,17 +604,6 @@
               "type": "null"
             }
           ]
-        },
-        "ai": {
-          "default": "deny",
-          "enum": [
-            "deny",
-            "local_only",
-            "allow"
-          ]
-        },
-        "budgets": {
-          "$ref": "#/$defs/budgets"
         },
         "derivative_planning": {
           "$ref": "#/$defs/derivativePlanningPolicy"
@@ -249,14 +628,24 @@
             }
           ]
         },
+        "lyrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/lyricsPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "max_parallel": {
           "default": 1,
           "minimum": 1,
           "type": "integer"
         },
         "minimum_fidelity": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -276,6 +665,16 @@
             "quality",
             "balanced",
             "pareto"
+          ]
+        },
+        "presentation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/presentationBuildPolicy"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "print_pdf_interior": {
@@ -323,10 +722,50 @@
             "null"
           ]
         },
-        "lyrics": {
+        "screenplay": {
           "anyOf": [
             {
-              "$ref": "#/$defs/lyricsPolicy"
+              "$ref": "#/$defs/screenplayPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screenplay_body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/screenplayBodyPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screenplay_pdf": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/screenplayPdfPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screenplay_recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/screenplayRecoveryPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speech": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/speechPolicy"
             },
             {
               "type": "null"
@@ -337,6 +776,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/subtitles"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "svg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/svgExecution"
             },
             {
               "type": "null"
@@ -357,402 +806,6 @@
         },
         "validation": {
           "$ref": "#/$defs/validation"
-        },
-        "speech": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/speechPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "screenplay_body": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayBodyPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "screenplay_recovery": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayRecoveryPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "screenplay_pdf": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayPdfPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "screenplay": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "briefing": {"anyOf": [{"$ref": "#/$defs/briefingBuildPolicy"}, {"type": "null"}]},
-        "presentation": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/presentationBuildPolicy"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "lyricsPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "source_sha256"
-      ],
-      "properties": {
-        "source_sha256": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "review_state": {
-          "enum": [
-            "unreviewed",
-            "reviewed"
-          ],
-          "default": "unreviewed"
-        },
-        "language": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "maxLength": 64
-        },
-        "revision": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "maxLength": 256
-        },
-        "sections": {
-          "type": "object",
-          "maxProperties": 100000,
-          "additionalProperties": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1024
-          },
-          "default": {}
-        }
-      }
-    },
-    "screenplayBodyPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "allow_unqualified"
-      ],
-      "description": "Original strict Fountain body exports only. Built-in codecs do not imply native application, layout or runtime qualification.",
-      "properties": {
-        "allow_unqualified": {
-          "const": true
-        }
-      }
-    },
-    "screenplayRecoveryPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "allow_unqualified"
-      ],
-      "description": "Lossy, review-required deterministic recovery only. AI reconstruction and automatic review approval are unsupported. Executable and language-data bytes are observed only at execution; declaration validation does not read files or launch providers.",
-      "properties": {
-        "pdftotext": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayRecoveryTool"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "ocr": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/screenplayRecoveryOcr"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "limits": {
-          "$ref": "#/$defs/screenplayRecoveryLimits"
-        },
-        "allow_unqualified": {
-          "const": true
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "ocr": {
-                "type": "object"
-              }
-            },
-            "required": [
-              "ocr"
-            ]
-          },
-          "then": {
-            "required": [
-              "pdftotext"
-            ],
-            "properties": {
-              "pdftotext": {
-                "$ref": "#/$defs/screenplayRecoveryTool"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "screenplayRecoveryTool": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "executable",
-        "executable_sha256",
-        "expected_version"
-      ],
-      "properties": {
-        "executable": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Explicit absolute local executable path; no PATH selection."
-        },
-        "executable_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "expected_version": {
-          "type": "string",
-          "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
-        }
-      }
-    },
-    "screenplayRecoveryOcr": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "pdftoppm",
-        "tesseract",
-        "language",
-        "traineddata",
-        "traineddata_sha256"
-      ],
-      "properties": {
-        "pdftoppm": {
-          "$ref": "#/$defs/screenplayRecoveryTool"
-        },
-        "tesseract": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/screenplayRecoveryTool"
-            },
-            {
-              "properties": {
-                "expected_version": {
-                  "pattern": "^5\\."
-                }
-              }
-            }
-          ]
-        },
-        "language": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_]{1,32}$"
-        },
-        "traineddata": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Explicit absolute path to one pinned local Tesseract language model."
-        },
-        "traineddata_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      }
-    },
-    "screenplayRecoveryLimits": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "Omit this object to use bounded defaults; supply every field when overriding. Runtime declaration validation also requires max_page_text_bytes <= max_total_text_bytes.",
-      "required": [
-        "max_input_bytes",
-        "max_pages",
-        "max_page_text_bytes",
-        "max_total_text_bytes",
-        "max_raster_side",
-        "timeout_seconds"
-      ],
-      "properties": {
-        "max_input_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 67108864,
-          "default": 67108864
-        },
-        "max_pages": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000,
-          "default": 1000
-        },
-        "max_page_text_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1048576,
-          "default": 1048576
-        },
-        "max_total_text_bytes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 16777216,
-          "default": 16777216
-        },
-        "max_raster_side": {
-          "type": "integer",
-          "minimum": 64,
-          "maximum": 4096,
-          "default": 3000
-        },
-        "timeout_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1800,
-          "default": 300
-        }
-      }
-    },
-    "screenplayPdfPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "node_executable",
-        "node_sha256",
-        "expected_node_version",
-        "package_root",
-        "package_tree_sha256",
-        "expected_provider_version",
-        "profile",
-        "timeout_seconds",
-        "allow_unqualified"
-      ],
-      "properties": {
-        "node_executable": {
-          "type": "string",
-          "minLength": 1
-        },
-        "node_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "expected_node_version": {
-          "type": "string",
-          "pattern": "^v(22|24)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
-        },
-        "package_root": {
-          "type": "string",
-          "minLength": 1
-        },
-        "package_tree_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "expected_provider_version": {
-          "const": "1.17.3"
-        },
-        "profile": {
-          "enum": [
-            "screenplay-a4-v1",
-            "screenplay-usletter-v1"
-          ]
-        },
-        "timeout_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 300
-        },
-        "allow_unqualified": {
-          "const": true
-        }
-      }
-    },
-    "screenplayPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "executable",
-        "executable_sha256",
-        "expected_version",
-        "timeout_seconds",
-        "allow_unqualified"
-      ],
-      "properties": {
-        "executable": {
-          "type": "string",
-          "minLength": 1
-        },
-        "executable_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "expected_version": {
-          "const": "0.0.10"
-        },
-        "timeout_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 300
-        },
-        "allow_unqualified": {
-          "const": true
-        }
-      }
-    },
-    "subtitles": {
-      "additionalProperties": false,
-      "properties": {
-        "stream_index": {
-          "maximum": 4294967295,
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
         }
       },
       "type": "object"
@@ -833,6 +886,50 @@
           "$ref": "#/$defs/secretHygiene"
         }
       },
+      "type": "object"
+    },
+    "lyricsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "maxLength": 64,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "review_state": {
+          "default": "unreviewed",
+          "enum": [
+            "unreviewed",
+            "reviewed"
+          ]
+        },
+        "revision": {
+          "maxLength": 256,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sections": {
+          "additionalProperties": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "maxProperties": 100000,
+          "type": "object"
+        },
+        "source_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_sha256"
+      ],
       "type": "object"
     },
     "metadataHygiene": {
@@ -927,6 +1024,153 @@
         "height"
       ],
       "type": "object"
+    },
+    "presentationBuildPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_unqualified": {
+          "default": false,
+          "type": "boolean"
+        },
+        "include_speaker_notes": {
+          "default": false,
+          "type": "boolean"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "browser": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sha256": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "version": {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "sha256",
+                        "version"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "installation_root": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "installation_sha256": {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "node": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "version": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "sha256",
+                    "version"
+                  ],
+                  "type": "object"
+                },
+                "schema_version": {
+                  "const": "renderflow.slidev-provider/v1"
+                },
+                "timeout_seconds": {
+                  "maximum": 1800,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "schema_version",
+                "node",
+                "installation_root",
+                "installation_sha256",
+                "timeout_seconds"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "presentationSource": {
+      "properties": {
+        "detect": {
+          "const": true
+        },
+        "format": {
+          "type": "null"
+        },
+        "geometry": {
+          "type": "null"
+        },
+        "immutable": {
+          "const": true
+        },
+        "kind": {
+          "const": "presentation"
+        },
+        "media_type": {
+          "type": "null"
+        },
+        "members": {
+          "maxItems": 0
+        },
+        "path": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "role": {
+          "type": "null"
+        },
+        "sha256": {
+          "type": "null"
+        },
+        "uri": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ]
     },
     "printPdfInterior": {
       "additionalProperties": false,
@@ -1058,8 +1302,8 @@
           "$ref": "#/$defs/budgets"
         },
         "minimum_fidelity": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -1433,6 +1677,283 @@
       },
       "type": "object"
     },
+    "screenplayBodyPolicy": {
+      "additionalProperties": false,
+      "description": "Original strict Fountain body exports only. Built-in codecs do not imply native application, layout or runtime qualification.",
+      "properties": {
+        "allow_unqualified": {
+          "const": true
+        }
+      },
+      "required": [
+        "allow_unqualified"
+      ],
+      "type": "object"
+    },
+    "screenplayPdfPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_unqualified": {
+          "const": true
+        },
+        "expected_node_version": {
+          "pattern": "^v(22|24)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "type": "string"
+        },
+        "expected_provider_version": {
+          "const": "1.17.3"
+        },
+        "node_executable": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "node_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "package_root": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "package_tree_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "screenplay-a4-v1",
+            "screenplay-usletter-v1"
+          ]
+        },
+        "timeout_seconds": {
+          "maximum": 300,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "node_executable",
+        "node_sha256",
+        "expected_node_version",
+        "package_root",
+        "package_tree_sha256",
+        "expected_provider_version",
+        "profile",
+        "timeout_seconds",
+        "allow_unqualified"
+      ],
+      "type": "object"
+    },
+    "screenplayPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_unqualified": {
+          "const": true
+        },
+        "executable": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "executable_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "expected_version": {
+          "const": "0.0.10"
+        },
+        "timeout_seconds": {
+          "maximum": 300,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "executable",
+        "executable_sha256",
+        "expected_version",
+        "timeout_seconds",
+        "allow_unqualified"
+      ],
+      "type": "object"
+    },
+    "screenplayRecoveryLimits": {
+      "additionalProperties": false,
+      "description": "Omit this object to use bounded defaults; supply every field when overriding. Runtime declaration validation also requires max_page_text_bytes <= max_total_text_bytes.",
+      "properties": {
+        "max_input_bytes": {
+          "default": 67108864,
+          "maximum": 67108864,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_page_text_bytes": {
+          "default": 1048576,
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_pages": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_raster_side": {
+          "default": 3000,
+          "maximum": 4096,
+          "minimum": 64,
+          "type": "integer"
+        },
+        "max_total_text_bytes": {
+          "default": 16777216,
+          "maximum": 16777216,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 300,
+          "maximum": 1800,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_input_bytes",
+        "max_pages",
+        "max_page_text_bytes",
+        "max_total_text_bytes",
+        "max_raster_side",
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
+    "screenplayRecoveryOcr": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "pattern": "^[A-Za-z0-9_]{1,32}$",
+          "type": "string"
+        },
+        "pdftoppm": {
+          "$ref": "#/$defs/screenplayRecoveryTool"
+        },
+        "tesseract": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/screenplayRecoveryTool"
+            },
+            {
+              "properties": {
+                "expected_version": {
+                  "pattern": "^5\\."
+                }
+              }
+            }
+          ]
+        },
+        "traineddata": {
+          "description": "Explicit absolute path to one pinned local Tesseract language model.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "traineddata_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pdftoppm",
+        "tesseract",
+        "language",
+        "traineddata",
+        "traineddata_sha256"
+      ],
+      "type": "object"
+    },
+    "screenplayRecoveryPolicy": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ocr": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "ocr"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pdftotext": {
+                "$ref": "#/$defs/screenplayRecoveryTool"
+              }
+            },
+            "required": [
+              "pdftotext"
+            ]
+          }
+        }
+      ],
+      "description": "Lossy, review-required deterministic recovery only. AI reconstruction and automatic review approval are unsupported. Executable and language-data bytes are observed only at execution; declaration validation does not read files or launch providers.",
+      "properties": {
+        "allow_unqualified": {
+          "const": true
+        },
+        "limits": {
+          "$ref": "#/$defs/screenplayRecoveryLimits"
+        },
+        "ocr": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/screenplayRecoveryOcr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pdftotext": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/screenplayRecoveryTool"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "allow_unqualified"
+      ],
+      "type": "object"
+    },
+    "screenplayRecoveryTool": {
+      "additionalProperties": false,
+      "properties": {
+        "executable": {
+          "description": "Explicit absolute local executable path; no PATH selection.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "executable_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "expected_version": {
+          "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "executable",
+        "executable_sha256",
+        "expected_version"
+      ],
+      "type": "object"
+    },
     "secretHygiene": {
       "additionalProperties": false,
       "properties": {
@@ -1601,10 +2122,313 @@
       ],
       "type": "object"
     },
+    "speechAudio": {
+      "additionalProperties": false,
+      "properties": {
+        "ffmpeg": {
+          "$ref": "#/$defs/speechTool"
+        },
+        "ffprobe": {
+          "$ref": "#/$defs/speechTool"
+        },
+        "stream_index": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 300,
+          "maximum": 3600,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stream_index",
+        "ffprobe",
+        "ffmpeg"
+      ],
+      "type": "object"
+    },
+    "speechModel": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "description": "Absolute local file path without parent traversal or control characters; interpreted on the execution host.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "id"
+      ],
+      "type": "object"
+    },
+    "speechOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "pattern": "^(auto|[a-z]{2,3})$",
+          "type": "string"
+        },
+        "threads": {
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "maximum": 3600,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "language",
+        "threads",
+        "timeout_seconds"
+      ],
+      "type": "object"
+    },
+    "speechPolicy": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "saved_results": {
+                "const": "reuse_if_available"
+              }
+            },
+            "required": [
+              "saved_results"
+            ]
+          },
+          "then": {
+            "properties": {
+              "recovery": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "audio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/speechAudio"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "$ref": "#/$defs/speechModel"
+        },
+        "options": {
+          "$ref": "#/$defs/speechOptions"
+        },
+        "provider": {
+          "$ref": "#/$defs/speechTool"
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/speechRecovery"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "saved_results": {
+          "default": "disabled",
+          "description": "Opt-in verified historical result discovery in the local artifact store; a present invalid entry fails without native fallback.",
+          "enum": [
+            "disabled",
+            "reuse_if_available"
+          ]
+        },
+        "source_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_sha256",
+        "provider",
+        "model"
+      ],
+      "type": "object"
+    },
+    "speechRecovery": {
+      "additionalProperties": false,
+      "properties": {
+        "receipt_path": {
+          "description": "Absolute local saved-result receipt path without parent traversal or control characters. Explicit historical replay fails without native fallback.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "receipt_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "receipt_path",
+        "receipt_sha256"
+      ],
+      "type": "object"
+    },
+    "speechTool": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Absolute local file path without parent traversal or control characters; interpreted on the execution host.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
     "stableId": {
       "minLength": 1,
       "pattern": "^[A-Za-z0-9._-]+$",
       "type": "string"
+    },
+    "subtitles": {
+      "additionalProperties": false,
+      "properties": {
+        "stream_index": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "svgExecution": {
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "raster"
+            },
+            "settings": {
+              "$ref": "#/$defs/svgRasterSettings"
+            }
+          },
+          "required": [
+            "kind",
+            "settings"
+          ],
+          "type": "object"
+        },
+        "schema": {
+          "const": "renderflow.svg-build/v1"
+        }
+      },
+      "required": [
+        "schema",
+        "operation"
+      ],
+      "type": "object"
+    },
+    "svgRasterSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "pattern": "^(transparent|#[0-9A-Fa-f]{6})$",
+          "type": "string"
+        },
+        "dpi": {
+          "default": 96,
+          "maximum": 600,
+          "minimum": 36,
+          "type": "integer"
+        },
+        "fit": {
+          "default": "contain",
+          "enum": [
+            "contain",
+            "cover",
+            "stretch"
+          ]
+        },
+        "height": {
+          "maximum": 8192,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "metadata": {
+          "additionalProperties": false,
+          "properties": {
+            "Author": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+              "type": "string"
+            },
+            "Copyright": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+              "type": "string"
+            },
+            "Description": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+              "type": "string"
+            },
+            "Title": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "width": {
+          "maximum": 8192,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
     },
     "target": {
       "additionalProperties": false,
@@ -1761,7 +2585,16 @@
           "default": false,
           "type": "boolean"
         },
-        "audio": {"anyOf": [{"$ref": "#/$defs/audioValidation"}, {"type": "null"}]},
+        "audio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioValidation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "failure_mode": {
           "default": "branch_local",
           "enum": [
@@ -1782,675 +2615,717 @@
         }
       },
       "type": "object"
-    },
-    "speechPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "saved_results": {
-                "const": "reuse_if_available"
-              }
-            },
-            "required": [
-              "saved_results"
-            ]
-          },
-          "then": {
-            "properties": {
-              "recovery": {
-                "type": "null"
-              }
-            }
-          }
-        }
-      ],
-      "required": [
-        "source_sha256",
-        "provider",
-        "model"
-      ],
-      "properties": {
-        "source_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "provider": {
-          "$ref": "#/$defs/speechTool"
-        },
-        "model": {
-          "$ref": "#/$defs/speechModel"
-        },
-        "options": {
-          "$ref": "#/$defs/speechOptions"
-        },
-        "audio": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/speechAudio"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "saved_results": {
-          "enum": [
-            "disabled",
-            "reuse_if_available"
-          ],
-          "default": "disabled",
-          "description": "Opt-in verified historical result discovery in the local artifact store; a present invalid entry fails without native fallback."
-        },
-        "recovery": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/speechRecovery"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      }
-    },
-    "speechRecovery": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "receipt_path",
-        "receipt_sha256"
-      ],
-      "properties": {
-        "receipt_path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "Absolute local saved-result receipt path without parent traversal or control characters. Explicit historical replay fails without native fallback."
-        },
-        "receipt_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      }
-    },
-    "speechTool": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "path",
-        "sha256"
-      ],
-      "properties": {
-        "path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "Absolute local file path without parent traversal or control characters; interpreted on the execution host."
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      }
-    },
-    "speechModel": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "path",
-        "sha256",
-        "id"
-      ],
-      "properties": {
-        "path": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "description": "Absolute local file path without parent traversal or control characters; interpreted on the execution host."
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        }
-      }
-    },
-    "speechAudio": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "stream_index",
-        "ffprobe",
-        "ffmpeg"
-      ],
-      "properties": {
-        "stream_index": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        "ffprobe": {
-          "$ref": "#/$defs/speechTool"
-        },
-        "ffmpeg": {
-          "$ref": "#/$defs/speechTool"
-        },
-        "timeout_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600,
-          "default": 300
-        }
-      }
-    },
-    "speechOptions": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "language",
-        "threads",
-        "timeout_seconds"
-      ],
-      "properties": {
-        "language": {
-          "type": "string",
-          "pattern": "^(auto|[a-z]{2,3})$"
-        },
-        "threads": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 64
-        },
-        "timeout_seconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 3600
-        }
-      }
-    },
-    "compositionBuildPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "Native composition settings. Omission selects all declared locales and fixed renderer defaults. Settings only affect matching selected output formats; invalid selected renderer settings become branch-local diagnostics.",
-      "properties": {
-        "locales": {
-          "$ref": "#/$defs/compositionLocales",
-          "default": {
-            "mode": "all_declared"
-          }
-        },
-        "raster": {
-          "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/rasterSettings"
-        },
-        "pdf": {
-          "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/pdfSettings"
-        },
-        "cache_directory": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "description": "Optional local terminal-output cache, resolved relative to the configuration directory. Parent traversal and symlink components are refused."
-        }
-      }
-    },
-    "compositionLocales": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "mode"
-          ],
-          "properties": {
-            "mode": {
-              "const": "all_declared"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "mode",
-            "locale"
-          ],
-          "properties": {
-            "mode": {
-              "const": "exact"
-            },
-            "locale": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "mode",
-            "locales"
-          ],
-          "properties": {
-            "mode": {
-              "const": "subset"
-            },
-            "locales": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 64,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "pattern": "\\S"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "compositionSource": {
-      "required": [
-        "kind",
-        "path"
-      ],
-      "description": "One local composition manifest; assets, content and fonts are declared and pinned inside its package. Paths resolve relative to the configuration directory. Parent traversal and symlink components are refused.",
-      "properties": {
-        "kind": {
-          "const": "composition"
-        },
-        "path": {
-          "type": "string",
-          "minLength": 1
-        },
-        "uri": {
-          "type": "null"
-        },
-        "members": {
-          "maxItems": 0
-        },
-        "sha256": {
-          "type": "null"
-        },
-        "geometry": {
-          "type": "null"
-        },
-        "format": {
-          "type": "null"
-        },
-        "media_type": {
-          "type": "null"
-        },
-        "role": {
-          "type": "null"
-        },
-        "detect": {
-          "const": true
-        }
-      }
-    },
-    "compositionTargets": {
-      "required": [
-        "exact"
-      ],
-      "properties": {
-        "exact": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "required": [
-              "format"
-            ],
-            "properties": {
-              "format": {
-                "$ref": "renderflow-composition-evidence-v5.schema.json#/$defs/output"
-              },
-              "requirement": {
-                "const": "required"
-              },
-              "options": {
-                "maxProperties": 0
-              },
-              "id": {
-                "type": "null"
-              },
-              "role": {
-                "type": "null"
-              },
-              "family": {
-                "type": "null"
-              },
-              "capability": {
-                "type": "null"
-              },
-              "transform": {
-                "type": "null"
-              },
-              "provider": {
-                "type": "null"
-              },
-              "variant": {
-                "type": "null"
-              },
-              "preset": {
-                "type": "null"
-              },
-              "template": {
-                "type": "null"
-              }
-            }
-          }
-        },
-        "profiles": {
-          "maxItems": 0
-        },
-        "all_reachable": {
-          "const": false
-        },
-        "include": {
-          "$ref": "#/$defs/compositionEmptySelectors"
-        },
-        "exclude": {
-          "$ref": "#/$defs/compositionEmptySelectors"
-        },
-        "intermediates": {
-          "const": "cache_only"
-        }
-      }
-    },
-    "compositionEmptySelectors": {
-      "additionalProperties": {
-        "type": "array",
-        "maxItems": 0
-      }
-    },
-    "compositionExecution": {
-      "description": "Only native composition settings and explicit local/offline requirements are configurable. Other execution fields must retain their ordinary defaults; runtime/visual qualification is not asserted.",
-      "properties": {
-        "optimization": {
-          "const": "balanced"
-        },
-        "max_parallel": {
-          "const": 1
-        },
-        "derivative_planning": {
-          "properties": {
-            "schema": {
-              "const": "renderflow/derivative-policy-v1"
-            },
-            "max_hops": {
-              "const": 8
-            },
-            "max_candidates": {
-              "const": 10000
-            },
-            "max_loss": {
-              "type": "null"
-            }
-          }
-        },
-        "budgets": {
-          "additionalProperties": {
-            "type": "null"
-          }
-        },
-        "tools": {
-          "additionalProperties": {
-            "type": "array",
-            "maxItems": 0
-          }
-        },
-        "transforms": {
-          "additionalProperties": {
-            "type": "array",
-            "maxItems": 0
-          }
-        },
-        "requirements": {
-          "properties": {
-            "deterministic": {
-              "const": false
-            }
-          }
-        },
-        "network": {
-          "const": "deny"
-        },
-        "ai": {
-          "const": "deny"
-        },
-        "retry_policy": {
-          "type": "null"
-        },
-        "timeout_policy": {
-          "type": "null"
-        },
-        "validation": {
-          "properties": {
-            "required": {
-              "const": true
-            },
-            "validators": {
-              "maxItems": 0
-            },
-            "failure_mode": {
-              "const": "branch_local"
-            },
-            "allow_unavailable": {
-              "const": false
-            }
-          }
-        },
-        "minimum_fidelity": {
-          "type": "null"
-        },
-        "reject_loss_classes": {
-          "maxItems": 0
-        },
-        "publication_policy": {
-          "type": "null"
-        },
-        "redaction_policy": {
-          "type": "null"
-        },
-        "hygiene_policy": {
-          "type": "null"
-        },
-        "print_pdf_interior": {
-          "type": "null"
-        },
-        "fixed_layout_epub": {
-          "type": "null"
-        },
-        "subtitles": {
-          "type": "null"
-        },
-        "lyrics": {
-          "type": "null"
-        },
-        "speech": {
-          "type": "null"
-        },
-        "screenplay": {
-          "type": "null"
-        },
-        "screenplay_pdf": {
-          "type": "null"
-        },
-        "screenplay_body": {
-          "type": "null"
-        },
-        "screenplay_recovery": {
-          "type": "null"
-        },
-        "presentation": {
-          "type": "null"
-        }
-      }
-    },
-    "presentationBuildPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "provider": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "schema_version",
-                "node",
-                "installation_root",
-                "installation_sha256",
-                "timeout_seconds"
-              ],
-              "properties": {
-                "schema_version": {
-                  "const": "renderflow.slidev-provider/v1"
-                },
-                "node": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "path",
-                    "sha256",
-                    "version"
-                  ],
-                  "properties": {
-                    "path": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "sha256": {
-                      "type": "string",
-                      "pattern": "^[a-f0-9]{64}$"
-                    },
-                    "version": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 512
-                    }
-                  }
-                },
-                "installation_root": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "installation_sha256": {
-                  "type": "string",
-                  "pattern": "^[a-f0-9]{64}$"
-                },
-                "browser": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "required": [
-                        "path",
-                        "sha256",
-                        "version"
-                      ],
-                      "properties": {
-                        "path": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "sha256": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{64}$"
-                        },
-                        "version": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 512
-                        }
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "timeout_seconds": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 1800
-                }
-              }
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "include_speaker_notes": {
-          "type": "boolean",
-          "default": false
-        },
-        "allow_unqualified": {
-          "type": "boolean",
-          "default": false
-        }
-      }
-    },
-    "presentationSource": {
-      "required": [
-        "kind",
-        "path"
-      ],
-      "properties": {
-        "kind": {
-          "const": "presentation"
-        },
-        "path": {
-          "type": "string",
-          "minLength": 1
-        },
-        "uri": {
-          "type": "null"
-        },
-        "members": {
-          "maxItems": 0
-        },
-        "sha256": {
-          "type": "null"
-        },
-        "geometry": {
-          "type": "null"
-        },
-        "format": {
-          "type": "null"
-        },
-        "media_type": {
-          "type": "null"
-        },
-        "role": {
-          "type": "null"
-        },
-        "detect": {
-          "const": true
-        },
-        "immutable": {
-          "const": true
-        }
-      }
     }
   },
   "$id": "https://egohygiene.github.io/renderflow/schemas/renderflow-v2.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "briefing": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "sources": {
+            "contains": {
+              "properties": {
+                "kind": {
+                  "const": "briefing"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "ai": {
+                "const": "deny"
+              },
+              "briefing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/briefingBuildPolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "composition": {
+                "type": "null"
+              },
+              "lyrics": {
+                "type": "null"
+              },
+              "max_parallel": {
+                "const": 1
+              },
+              "network": {
+                "const": "deny"
+              },
+              "optimization": {
+                "const": "balanced"
+              },
+              "presentation": {
+                "type": "null"
+              },
+              "screenplay": {
+                "type": "null"
+              },
+              "screenplay_body": {
+                "type": "null"
+              },
+              "screenplay_pdf": {
+                "type": "null"
+              },
+              "screenplay_recovery": {
+                "type": "null"
+              },
+              "speech": {
+                "type": "null"
+              },
+              "subtitles": {
+                "type": "null"
+              }
+            }
+          },
+          "hygiene": {
+            "maxProperties": 0
+          },
+          "output": {
+            "properties": {
+              "collision": {
+                "const": "error"
+              },
+              "naming_template": {
+                "const": "{source.id}/{target.role}.{ext}"
+              }
+            }
+          },
+          "profiles": {
+            "maxProperties": 0
+          },
+          "publication": {
+            "type": "null"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/$defs/briefingSource"
+            },
+            "maxItems": 1,
+            "minItems": 1
+          },
+          "targets": {
+            "properties": {
+              "all_reachable": {
+                "const": false
+              },
+              "exact": {
+                "items": {
+                  "properties": {
+                    "capability": {
+                      "type": "null"
+                    },
+                    "family": {
+                      "type": "null"
+                    },
+                    "format": {
+                      "enum": [
+                        "briefing_script",
+                        "briefing_text",
+                        "briefing_html",
+                        "briefing_chapters",
+                        "briefing_feed",
+                        "briefing_audio"
+                      ]
+                    },
+                    "id": {
+                      "type": "null"
+                    },
+                    "options": {
+                      "maxProperties": 0
+                    },
+                    "preset": {
+                      "type": "null"
+                    },
+                    "provider": {
+                      "type": "null"
+                    },
+                    "requirement": {
+                      "const": "required"
+                    },
+                    "role": {
+                      "type": "null"
+                    },
+                    "template": {
+                      "type": "null"
+                    },
+                    "transform": {
+                      "type": "null"
+                    },
+                    "variant": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "format"
+                  ]
+                },
+                "maxItems": 6,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "exclude": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "include": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "intermediates": {
+                "const": "cache_only"
+              },
+              "profiles": {
+                "maxItems": 0
+              }
+            }
+          },
+          "transforms": {
+            "type": "null"
+          },
+          "variables": {
+            "maxProperties": 0
+          }
+        }
+      }
+    },
+    {
+      "else": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "composition": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "sources": {
+            "contains": {
+              "properties": {
+                "kind": {
+                  "const": "composition"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "$ref": "#/$defs/compositionExecution"
+          },
+          "hygiene": {
+            "maxProperties": 0
+          },
+          "output": {
+            "properties": {
+              "collision": {
+                "const": "error"
+              },
+              "naming_template": {
+                "const": "{source.id}/{target.role}.{ext}"
+              }
+            }
+          },
+          "profiles": {
+            "maxProperties": 0
+          },
+          "publication": {
+            "type": "null"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/$defs/compositionSource"
+            },
+            "maxItems": 1,
+            "minItems": 1
+          },
+          "targets": {
+            "$ref": "#/$defs/compositionTargets"
+          },
+          "transforms": {
+            "type": "null"
+          },
+          "variables": {
+            "maxProperties": 0
+          }
+        }
+      }
+    },
+    {
+      "else": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "presentation": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "sources": {
+            "contains": {
+              "properties": {
+                "kind": {
+                  "const": "presentation"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "$comment": "Rust admission additionally rejects every non-default unsupported execution field; local/offline intent does not establish OS isolation.",
+            "properties": {
+              "ai": {
+                "const": "deny"
+              },
+              "composition": {
+                "type": "null"
+              },
+              "fixed_layout_epub": {
+                "type": "null"
+              },
+              "hygiene_policy": {
+                "type": "null"
+              },
+              "lyrics": {
+                "type": "null"
+              },
+              "max_parallel": {
+                "const": 1
+              },
+              "minimum_fidelity": {
+                "type": "null"
+              },
+              "network": {
+                "const": "deny"
+              },
+              "optimization": {
+                "const": "balanced"
+              },
+              "presentation": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/presentationBuildPolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "print_pdf_interior": {
+                "type": "null"
+              },
+              "publication_policy": {
+                "type": "null"
+              },
+              "redaction_policy": {
+                "type": "null"
+              },
+              "requirements": {
+                "properties": {
+                  "deterministic": {
+                    "const": false
+                  }
+                }
+              },
+              "retry_policy": {
+                "type": "null"
+              },
+              "screenplay": {
+                "type": "null"
+              },
+              "screenplay_body": {
+                "type": "null"
+              },
+              "screenplay_pdf": {
+                "type": "null"
+              },
+              "screenplay_recovery": {
+                "type": "null"
+              },
+              "speech": {
+                "type": "null"
+              },
+              "subtitles": {
+                "type": "null"
+              },
+              "timeout_policy": {
+                "type": "null"
+              }
+            }
+          },
+          "hygiene": {
+            "maxProperties": 0
+          },
+          "output": {
+            "properties": {
+              "collision": {
+                "const": "error"
+              },
+              "naming_template": {
+                "const": "{source.id}/{target.role}.{ext}"
+              }
+            }
+          },
+          "profiles": {
+            "maxProperties": 0
+          },
+          "publication": {
+            "type": "null"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/$defs/presentationSource"
+            },
+            "maxItems": 1,
+            "minItems": 1
+          },
+          "targets": {
+            "properties": {
+              "all_reachable": {
+                "const": false
+              },
+              "exact": {
+                "items": {
+                  "properties": {
+                    "capability": {
+                      "type": "null"
+                    },
+                    "family": {
+                      "type": "null"
+                    },
+                    "format": {
+                      "enum": [
+                        "presentation_source",
+                        "presentation_web",
+                        "pdf"
+                      ]
+                    },
+                    "id": {
+                      "type": "null"
+                    },
+                    "options": {
+                      "maxProperties": 0
+                    },
+                    "preset": {
+                      "type": "null"
+                    },
+                    "provider": {
+                      "type": "null"
+                    },
+                    "requirement": {
+                      "const": "required"
+                    },
+                    "role": {
+                      "type": "null"
+                    },
+                    "template": {
+                      "type": "null"
+                    },
+                    "transform": {
+                      "type": "null"
+                    },
+                    "variant": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "format"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "exclude": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "include": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "intermediates": {
+                "const": "cache_only"
+              },
+              "profiles": {
+                "maxItems": 0
+              }
+            }
+          },
+          "transforms": {
+            "type": "null"
+          },
+          "variables": {
+            "maxProperties": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "svg": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "svg"
+            ]
+          }
+        },
+        "required": [
+          "execution"
+        ]
+      },
+      "then": {
+        "properties": {
+          "execution": {
+            "$comment": "Rust native SVG admission additionally rejects every non-default unsupported execution field and enforces pixel/storage and tool/transform gates; declarations do not establish platform qualification.",
+            "properties": {
+              "ai": {
+                "const": "deny"
+              },
+              "briefing": {
+                "type": "null"
+              },
+              "composition": {
+                "type": "null"
+              },
+              "fixed_layout_epub": {
+                "type": "null"
+              },
+              "hygiene_policy": {
+                "type": "null"
+              },
+              "lyrics": {
+                "type": "null"
+              },
+              "max_parallel": {
+                "const": 1
+              },
+              "minimum_fidelity": {
+                "type": "null"
+              },
+              "network": {
+                "const": "deny"
+              },
+              "optimization": {
+                "const": "balanced"
+              },
+              "presentation": {
+                "type": "null"
+              },
+              "print_pdf_interior": {
+                "type": "null"
+              },
+              "publication_policy": {
+                "type": "null"
+              },
+              "redaction_policy": {
+                "type": "null"
+              },
+              "retry_policy": {
+                "type": "null"
+              },
+              "screenplay": {
+                "type": "null"
+              },
+              "screenplay_body": {
+                "type": "null"
+              },
+              "screenplay_pdf": {
+                "type": "null"
+              },
+              "screenplay_recovery": {
+                "type": "null"
+              },
+              "speech": {
+                "type": "null"
+              },
+              "subtitles": {
+                "type": "null"
+              },
+              "timeout_policy": {
+                "type": "null"
+              }
+            }
+          },
+          "hygiene": {
+            "maxProperties": 0
+          },
+          "output": {
+            "properties": {
+              "collision": {
+                "const": "error"
+              },
+              "naming_template": {
+                "const": "{source.id}/{target.role}.{ext}"
+              }
+            }
+          },
+          "profiles": {
+            "maxProperties": 0
+          },
+          "publication": {
+            "type": "null"
+          },
+          "sources": {
+            "items": {
+              "properties": {
+                "format": {
+                  "const": "svg"
+                },
+                "geometry": {
+                  "type": "null"
+                },
+                "immutable": {
+                  "const": true
+                },
+                "kind": {
+                  "const": "artifact"
+                },
+                "media_type": {
+                  "enum": [
+                    "image/svg+xml",
+                    null
+                  ]
+                },
+                "members": {
+                  "maxItems": 0
+                },
+                "uri": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "path",
+                "format"
+              ]
+            },
+            "maxItems": 1,
+            "minItems": 1
+          },
+          "targets": {
+            "properties": {
+              "all_reachable": {
+                "const": false
+              },
+              "exact": {
+                "items": {
+                  "properties": {
+                    "capability": {
+                      "type": "null"
+                    },
+                    "family": {
+                      "type": "null"
+                    },
+                    "format": {
+                      "const": "png"
+                    },
+                    "id": {
+                      "type": "null"
+                    },
+                    "options": {
+                      "maxProperties": 0
+                    },
+                    "preset": {
+                      "type": "null"
+                    },
+                    "provider": {
+                      "type": "null"
+                    },
+                    "requirement": {
+                      "const": "required"
+                    },
+                    "role": {
+                      "type": "null"
+                    },
+                    "template": {
+                      "type": "null"
+                    },
+                    "transform": {
+                      "type": "null"
+                    },
+                    "variant": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "format"
+                  ]
+                },
+                "maxItems": 1,
+                "minItems": 1
+              },
+              "exclude": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "include": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "intermediates": {
+                "const": "cache_only"
+              },
+              "profiles": {
+                "maxItems": 0
+              }
+            }
+          },
+          "transforms": {
+            "type": "null"
+          },
+          "variables": {
+            "maxProperties": 0
+          }
+        }
+      }
+    }
+  ],
   "description": "Declarative source, derivative target, execution policy, and output-layout intent consumed by the Renderflow planner.",
   "properties": {
     "execution": {
@@ -2516,318 +3391,5 @@
     "targets"
   ],
   "title": "Renderflow execution specification v2",
-  "type": "object",
-  "allOf": [
-    {
-      "if": {"properties": {"sources": {"contains": {"required": ["kind"], "properties": {"kind": {"const": "briefing"}}}}}},
-      "then": {"properties": {
-        "sources": {"minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/briefingSource"}},
-        "targets": {"properties": {
-          "exact": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"required": ["format"], "properties": {
-            "format": {"enum": ["briefing_script", "briefing_text", "briefing_html", "briefing_chapters", "briefing_feed", "briefing_audio"]}, "requirement": {"const": "required"}, "options": {"maxProperties": 0},
-            "id": {"type": "null"}, "role": {"type": "null"}, "family": {"type": "null"}, "capability": {"type": "null"}, "transform": {"type": "null"}, "provider": {"type": "null"}, "variant": {"type": "null"}, "preset": {"type": "null"}, "template": {"type": "null"}
-          }}},
-          "profiles": {"maxItems": 0}, "all_reachable": {"const": false}, "include": {"$ref": "#/$defs/compositionEmptySelectors"}, "exclude": {"$ref": "#/$defs/compositionEmptySelectors"}, "intermediates": {"const": "cache_only"}
-        }},
-        "execution": {"properties": {
-          "briefing": {"anyOf": [{"$ref": "#/$defs/briefingBuildPolicy"}, {"type": "null"}]}, "composition": {"type": "null"}, "presentation": {"type": "null"}, "lyrics": {"type": "null"},
-          "speech": {"type": "null"}, "subtitles": {"type": "null"}, "screenplay": {"type": "null"}, "screenplay_body": {"type": "null"}, "screenplay_pdf": {"type": "null"}, "screenplay_recovery": {"type": "null"},
-          "max_parallel": {"const": 1}, "optimization": {"const": "balanced"}, "network": {"const": "deny"}, "ai": {"const": "deny"}
-        }},
-        "profiles": {"maxProperties": 0}, "variables": {"maxProperties": 0}, "hygiene": {"maxProperties": 0}, "publication": {"type": "null"}, "transforms": {"type": "null"},
-        "output": {"properties": {"collision": {"const": "error"}, "naming_template": {"const": "{source.id}/{target.role}.{ext}"}}}
-      }},
-      "else": {"properties": {"execution": {"properties": {"briefing": {"type": "null"}}}}}
-    },
-    {
-      "if": {
-        "properties": {
-          "sources": {
-            "contains": {
-              "required": [
-                "kind"
-              ],
-              "properties": {
-                "kind": {
-                  "const": "composition"
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "sources": {
-            "minItems": 1,
-            "maxItems": 1,
-            "items": {
-              "$ref": "#/$defs/compositionSource"
-            }
-          },
-          "targets": {
-            "$ref": "#/$defs/compositionTargets"
-          },
-          "execution": {
-            "$ref": "#/$defs/compositionExecution"
-          },
-          "profiles": {
-            "maxProperties": 0
-          },
-          "hygiene": {
-            "maxProperties": 0
-          },
-          "variables": {
-            "maxProperties": 0
-          },
-          "publication": {
-            "type": "null"
-          },
-          "transforms": {
-            "type": "null"
-          },
-          "output": {
-            "properties": {
-              "naming_template": {
-                "const": "{source.id}/{target.role}.{ext}"
-              },
-              "collision": {
-                "const": "error"
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "execution": {
-            "properties": {
-              "composition": {
-                "type": "null"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "sources": {
-            "contains": {
-              "required": [
-                "kind"
-              ],
-              "properties": {
-                "kind": {
-                  "const": "presentation"
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "sources": {
-            "minItems": 1,
-            "maxItems": 1,
-            "items": {
-              "$ref": "#/$defs/presentationSource"
-            }
-          },
-          "targets": {
-            "properties": {
-              "exact": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 3,
-                "uniqueItems": true,
-                "items": {
-                  "required": [
-                    "format"
-                  ],
-                  "properties": {
-                    "format": {
-                      "enum": [
-                        "presentation_source",
-                        "presentation_web",
-                        "pdf"
-                      ]
-                    },
-                    "requirement": {
-                      "const": "required"
-                    },
-                    "options": {
-                      "maxProperties": 0
-                    },
-                    "id": {
-                      "type": "null"
-                    },
-                    "role": {
-                      "type": "null"
-                    },
-                    "family": {
-                      "type": "null"
-                    },
-                    "capability": {
-                      "type": "null"
-                    },
-                    "transform": {
-                      "type": "null"
-                    },
-                    "provider": {
-                      "type": "null"
-                    },
-                    "variant": {
-                      "type": "null"
-                    },
-                    "preset": {
-                      "type": "null"
-                    },
-                    "template": {
-                      "type": "null"
-                    }
-                  }
-                }
-              },
-              "profiles": {
-                "maxItems": 0
-              },
-              "all_reachable": {
-                "const": false
-              },
-              "include": {
-                "$ref": "#/$defs/compositionEmptySelectors"
-              },
-              "exclude": {
-                "$ref": "#/$defs/compositionEmptySelectors"
-              },
-              "intermediates": {
-                "const": "cache_only"
-              }
-            }
-          },
-          "execution": {
-            "properties": {
-              "presentation": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/presentationBuildPolicy"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "composition": {
-                "type": "null"
-              },
-              "lyrics": {
-                "type": "null"
-              },
-              "speech": {
-                "type": "null"
-              },
-              "subtitles": {
-                "type": "null"
-              },
-              "screenplay": {
-                "type": "null"
-              },
-              "screenplay_body": {
-                "type": "null"
-              },
-              "screenplay_pdf": {
-                "type": "null"
-              },
-              "screenplay_recovery": {
-                "type": "null"
-              },
-              "print_pdf_interior": {
-                "type": "null"
-              },
-              "fixed_layout_epub": {
-                "type": "null"
-              },
-              "publication_policy": {
-                "type": "null"
-              },
-              "redaction_policy": {
-                "type": "null"
-              },
-              "hygiene_policy": {
-                "type": "null"
-              },
-              "retry_policy": {
-                "type": "null"
-              },
-              "timeout_policy": {
-                "type": "null"
-              },
-              "minimum_fidelity": {
-                "type": "null"
-              },
-              "max_parallel": {
-                "const": 1
-              },
-              "optimization": {
-                "const": "balanced"
-              },
-              "network": {
-                "const": "deny"
-              },
-              "ai": {
-                "const": "deny"
-              },
-              "requirements": {
-                "properties": {
-                  "deterministic": {
-                    "const": false
-                  }
-                }
-              }
-            },
-            "$comment": "Rust admission additionally rejects every non-default unsupported execution field; local/offline intent does not establish OS isolation."
-          },
-          "profiles": {
-            "maxProperties": 0
-          },
-          "variables": {
-            "maxProperties": 0
-          },
-          "hygiene": {
-            "maxProperties": 0
-          },
-          "publication": {
-            "type": "null"
-          },
-          "transforms": {
-            "type": "null"
-          },
-          "output": {
-            "properties": {
-              "collision": {
-                "const": "error"
-              },
-              "naming_template": {
-                "const": "{source.id}/{target.role}.{ext}"
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "execution": {
-            "properties": {
-              "presentation": {
-                "type": "null"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+  "type": "object"
 }

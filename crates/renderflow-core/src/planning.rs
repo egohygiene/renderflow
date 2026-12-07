@@ -7,6 +7,7 @@
 pub mod build;
 mod build_briefing;
 mod build_composition;
+mod build_svg;
 mod build_presentation;
 pub mod composition;
 pub(crate) mod composition_evidence;
