@@ -240,3 +240,13 @@ fn renderer_precision_hazards_are_refused_before_provider_fallback() {
         assert!(raster::plan(source.as_bytes(), &settings(RasterFit::Contain, "transparent")).is_err());
     }
 }
+
+#[test]
+fn element_placement_and_indirect_fragment_cycles_are_refused() {
+    for source in [
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title><rect width="10" height="10"/></title></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"><circle r="4"/></rect></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="a"><use href="#a"/></g></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></svg>"##,
+    ] { assert!(parse_document(source.as_bytes()).is_err(),"{source}"); }
+}

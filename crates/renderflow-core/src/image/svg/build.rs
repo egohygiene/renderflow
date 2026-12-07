@@ -216,7 +216,7 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
         diagnostics:vec![ExecutionDiagnostic{severity:DiagnosticSeverity::Info,code:"svg.evidence.scope".to_owned(),step_id:None,
             message:"Native SVG derivative with bounded inert-source/canonical-output checks; no visual-quality, runtime/platform qualification, source approval or publication authority is inferred. No shared cache/checkpoint reuse.".to_owned()}],
         toolchain:None,artifact_forest:Some(observed_forest)};
-    write_new(&held_output,"svg-plan.json",&serde_json::to_vec_pretty(&resolved.plan)?)?;
+    write_new(&held_output,"svg-plan.json",&serde_json::to_vec(&resolved.plan)?)?;
     check(cancellation)?;
     resolved.verify_source(cancellation)?;
     write_new(&held_output,"svg-run.json",&serde_json::to_vec_pretty(&manifest)?)?;

@@ -53,6 +53,18 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
             "stop" | "clipPath" | "use" | "title" | "desc"),
             "svg.admission.element: unsupported SVG element; scripts, CSS, images, fonts, masks and filters are unavailable");
         ensure!(node == root || tag != "svg", "svg.admission.viewport: nested SVG viewports are unsupported");
+        if let Some(parent)=node.parent_element() {
+            let parent=parent.tag_name().name();
+            let allowed=match parent {
+                "svg"|"g"|"defs"=>true,
+                "linearGradient"|"radialGradient"=>matches!(tag,"stop"|"title"|"desc"),
+                "clipPath"=>matches!(tag,"g"|"path"|"rect"|"circle"|"ellipse"|"line"|"polyline"|"polygon"|"use"|"title"|"desc"),
+                "title"|"desc"=>false,
+                _=>matches!(tag,"title"|"desc"),
+            };
+            ensure!(allowed,"svg.admission.structure: unsupported {tag} child of {parent}");
+        }
+
         ensure!(node.ancestors().filter(roxmltree::Node::is_element).count() <= MAX_DEPTH,
             "svg.admission.depth: SVG exceeds 16 element levels");
         if let Some(id) = node.attribute("id") {
@@ -98,7 +110,7 @@ pub fn parse_document(bytes: &[u8]) -> Result<Document<'_>> {
                     let id = value.strip_prefix('#').filter(|id| valid_id(id))
                         .context("svg.admission.resource: only local fragment references are supported")?;
                     references.push((id.to_owned(), if tag == "use" { "use" } else { "paint" }));
-                    if let Some(owner) = node.attribute("id") {
+                    for owner in node.ancestors().filter(roxmltree::Node::is_element).filter_map(|owner|owner.attribute("id")) {
                         inheritance.entry(owner.to_owned()).or_default().push(id.to_owned());
                     }
                 }

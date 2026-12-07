@@ -17,7 +17,7 @@ pub(crate) fn admit(spec:&SpecV2)->Result<(SvgBuildPolicy,SvgLimits)> {
     let source=&spec.sources[0];
     ensure!(source.path.as_deref().is_some_and(|path|!path.trim().is_empty())
         && source.uri.is_none() && source.members.is_empty() && source.geometry.is_none()
-        && source.immutable && source.format.as_deref()==Some("svg")
+        && source.role.is_none() && source.detect && source.immutable && source.format.as_deref()==Some("svg")
         && source.media_type.as_deref().is_none_or(|value|value=="image/svg+xml"),
         "svg.build.source: declare an immutable local SVG; no URI/collection/page geometry");
     if let Some(pin)=&source.sha256 {
