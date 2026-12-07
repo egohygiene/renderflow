@@ -2614,6 +2614,7 @@ pub fn json_schema() -> Value {
     composition::extend_schema(&mut schema);
     presentation::extend_schema(&mut schema);
     briefing::extend_schema(&mut schema);
+    svg::extend_schema(&mut schema);
     schema
 }
 

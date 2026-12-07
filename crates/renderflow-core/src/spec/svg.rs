@@ -71,3 +71,335 @@ pub(crate) fn admit(spec:&SpecV2)->Result<(SvgBuildPolicy,SvgLimits)> {
         "svg.build.budget: output/storage bounds must be positive and within the native profile");
     Ok((policy,limits))
 }
+
+/// Extend the canonical schema generator from the same explicit native policy.
+pub(super) fn extend_schema(schema:&mut serde_json::Value) {
+    schema["$defs"]["svgRasterSettings"]=serde_json::json!({
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "width",
+    "height"
+  ],
+  "properties": {
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8192
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8192
+    },
+    "fit": {
+      "enum": [
+        "contain",
+        "cover",
+        "stretch"
+      ],
+      "default": "contain"
+    },
+    "background": {
+      "type": "string",
+      "pattern": "^(transparent|#[0-9A-Fa-f]{6})$"
+    },
+    "dpi": {
+      "type": "integer",
+      "minimum": 36,
+      "maximum": 600,
+      "default": 96
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+        },
+        "Description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+        },
+        "Author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+        },
+        "Copyright": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+        }
+      }
+    }
+  }
+});
+    schema["$defs"]["svgExecution"]=serde_json::json!({
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "renderflow.svg-build/v1"
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "settings"
+      ],
+      "properties": {
+        "kind": {
+          "const": "raster"
+        },
+        "settings": {
+          "$ref": "#/$defs/svgRasterSettings"
+        }
+      }
+    }
+  }
+});
+    schema["$defs"]["executionPolicy"]["properties"]["svg"]=serde_json::json!({
+  "anyOf": [
+    {
+      "$ref": "#/$defs/svgExecution"
+    },
+    {
+      "type": "null"
+    }
+  ]
+});
+    schema["allOf"].as_array_mut().expect("canonical schema has allOf").push(serde_json::json!({
+  "if": {
+    "required": [
+      "execution"
+    ],
+    "properties": {
+      "execution": {
+        "required": [
+          "svg"
+        ],
+        "properties": {
+          "svg": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "sources": {
+        "minItems": 1,
+        "maxItems": 1,
+        "items": {
+          "required": [
+            "path",
+            "format"
+          ],
+          "properties": {
+            "kind": {
+              "const": "artifact"
+            },
+            "format": {
+              "const": "svg"
+            },
+            "uri": {
+              "type": "null"
+            },
+            "members": {
+              "maxItems": 0
+            },
+            "geometry": {
+              "type": "null"
+            },
+            "immutable": {
+              "const": true
+            },
+            "media_type": {
+              "enum": [
+                "image/svg+xml",
+                null
+              ]
+            }
+          }
+        }
+      },
+      "targets": {
+        "properties": {
+          "exact": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "required": [
+                "format"
+              ],
+              "properties": {
+                "format": {
+                  "const": "png"
+                },
+                "requirement": {
+                  "const": "required"
+                },
+                "options": {
+                  "maxProperties": 0
+                },
+                "id": {
+                  "type": "null"
+                },
+                "role": {
+                  "type": "null"
+                },
+                "family": {
+                  "type": "null"
+                },
+                "capability": {
+                  "type": "null"
+                },
+                "transform": {
+                  "type": "null"
+                },
+                "provider": {
+                  "type": "null"
+                },
+                "variant": {
+                  "type": "null"
+                },
+                "preset": {
+                  "type": "null"
+                },
+                "template": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "profiles": {
+            "maxItems": 0
+          },
+          "all_reachable": {
+            "const": false
+          },
+          "include": {
+            "$ref": "#/$defs/compositionEmptySelectors"
+          },
+          "exclude": {
+            "$ref": "#/$defs/compositionEmptySelectors"
+          },
+          "intermediates": {
+            "const": "cache_only"
+          }
+        }
+      },
+      "execution": {
+        "properties": {
+          "composition": {
+            "type": "null"
+          },
+          "presentation": {
+            "type": "null"
+          },
+          "briefing": {
+            "type": "null"
+          },
+          "lyrics": {
+            "type": "null"
+          },
+          "speech": {
+            "type": "null"
+          },
+          "subtitles": {
+            "type": "null"
+          },
+          "screenplay": {
+            "type": "null"
+          },
+          "screenplay_body": {
+            "type": "null"
+          },
+          "screenplay_pdf": {
+            "type": "null"
+          },
+          "screenplay_recovery": {
+            "type": "null"
+          },
+          "print_pdf_interior": {
+            "type": "null"
+          },
+          "fixed_layout_epub": {
+            "type": "null"
+          },
+          "hygiene_policy": {
+            "type": "null"
+          },
+          "publication_policy": {
+            "type": "null"
+          },
+          "redaction_policy": {
+            "type": "null"
+          },
+          "retry_policy": {
+            "type": "null"
+          },
+          "timeout_policy": {
+            "type": "null"
+          },
+          "minimum_fidelity": {
+            "type": "null"
+          },
+          "max_parallel": {
+            "const": 1
+          },
+          "optimization": {
+            "const": "balanced"
+          },
+          "network": {
+            "const": "deny"
+          },
+          "ai": {
+            "const": "deny"
+          }
+        },
+        "$comment": "Rust native SVG admission additionally rejects every non-default unsupported execution field and enforces pixel/storage and tool/transform gates; declarations do not establish platform qualification."
+      },
+      "profiles": {
+        "maxProperties": 0
+      },
+      "variables": {
+        "maxProperties": 0
+      },
+      "hygiene": {
+        "maxProperties": 0
+      },
+      "publication": {
+        "type": "null"
+      },
+      "transforms": {
+        "type": "null"
+      },
+      "output": {
+        "properties": {
+          "collision": {
+            "const": "error"
+          },
+          "naming_template": {
+            "const": "{source.id}/{target.role}.{ext}"
+          }
+        }
+      }
+    }
+  }
+}));
+}
