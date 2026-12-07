@@ -31,7 +31,7 @@ pub fn describe() -> Result<Value> {
             "acceptance_argv":["publication-status","--manifest","{manifest}","--manifest-sha256","{manifest_sha256}","--output-root","{output_root}"],
             "source_mutation":false, "resume_scope":"graph checkpoints only; frozen native builds refuse resume"}],
         "routes":routes, "tool_requirements":tools.all().collect::<Vec<_>>(), "creative_routes":creative,
-        "additional_native_surfaces":["ordered collection PDF/EPUB", "composition", "presentation", "briefing", "print", "speech", "Sonic evidence", "screenplay", "bounded SVG raster"],
+        "additional_native_surfaces":["ordered collection PDF/EPUB", "composition", "presentation", "briefing", "print", "speech", "Sonic evidence", "screenplay", "bounded SVG raster and viewport"],
         "schemas":[
             digest("renderflow-v2",include_bytes!("../../../schemas/renderflow-v2.schema.json")),
             digest("renderflow-run-v1",include_bytes!("../../../schemas/renderflow-run-v1.schema.json")),
