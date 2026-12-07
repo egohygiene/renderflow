@@ -27,7 +27,9 @@ pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
             && node.attribute("clip-path").is_none(),
             "svg.raster.subset: use, clipping, gradients and inherited resources are not supported by the initial raster profile");
     }
-    geometry(&inspect_document(&document)?, settings)
+    let root=inspect_document(&document)?;
+    validate_renderer_geometry(&document,&root)?;
+    geometry(&root, settings)
 }
 fn geometry(root: &RootGeometry, settings: &RasterSettings) -> Result<RasterGeometry> {
     let (width, height) = match (root.width, root.height, root.view_box) {
@@ -136,5 +138,83 @@ fn validate_renderer_transform(value:&str)->Result<()> {
     let inverse=transform.invert().context("svg.raster.transform: composed transform has no renderer inverse")?;
     ensure!([inverse.sx,inverse.sy,inverse.kx,inverse.ky,inverse.tx,inverse.ty].into_iter().all(f32::is_finite),
         "svg.raster.transform: composed transform has a nonfinite renderer inverse");
+    Ok(())
+}
+
+fn validate_renderer_geometry(document:&roxmltree::Document<'_>,root:&RootGeometry)->Result<()> {
+    if let Some(view_box)=root.view_box { renderer_box(view_box)?; }
+    if let (Some(width),Some(height))=(root.width,root.height) { renderer_box([0.0,0.0,width,height])?; }
+    let reference=root.view_box.map(|value|value[2].min(value[3]))
+        .or_else(||root.width.zip(root.height).map(|(width,height)|width.min(height))).unwrap_or(1.0);
+    let mut points=std::collections::BTreeMap::new();
+    for node in document.descendants().filter(roxmltree::Node::is_element) {
+        let number=|name:&str,default:f64|->Result<f64> {
+            node.attribute(name).map(|value|value.parse::<f64>().context("svg.raster.number: expected user-unit geometry"))
+                .unwrap_or(Ok(default))
+        };
+        match node.tag_name().name() {
+            "rect"=>renderer_box([number("x",0.0)?,number("y",0.0)?,number("width",0.0)?,number("height",0.0)?])?,
+            "circle"=>{let radius=number("r",0.0)?;renderer_box([number("cx",0.0)?-radius,number("cy",0.0)?-radius,2.0*radius,2.0*radius])?;}
+            "ellipse"=>{let rx=number("rx",0.0)?;let ry=number("ry",0.0)?;renderer_box([number("cx",0.0)?-rx,number("cy",0.0)?-ry,2.0*rx,2.0*ry])?;}
+            "line"=>{
+                renderer_point((number("x1",0.0)?,number("y1",0.0)?),reference,&mut points)?;
+                renderer_point((number("x2",0.0)?,number("y2",0.0)?),reference,&mut points)?;
+            }
+            "path"=>if let Some(data)=node.attribute("d") {
+                use svgtypes::SimplePathSegment;
+                let mut count=0usize;
+                for part in svgtypes::SimplifyingPathParser::from(data) {
+                    count+=1;ensure!(count<=65_536,"svg.raster.path: simplified path exceeds its bound");
+                    match part.context("svg.raster.path: cannot simplify source geometry")? {
+                        SimplePathSegment::MoveTo{x,y}|SimplePathSegment::LineTo{x,y}=>renderer_point((x,y),reference,&mut points)?,
+                        SimplePathSegment::CurveTo{x1,y1,x2,y2,x,y}=>{
+                            renderer_point((x1,y1),reference,&mut points)?;
+                            renderer_point((x2,y2),reference,&mut points)?;
+                            renderer_point((x,y),reference,&mut points)?;
+                        }
+                        SimplePathSegment::Quadratic{x1,y1,x,y}=>{
+                            renderer_point((x1,y1),reference,&mut points)?;
+                            renderer_point((x,y),reference,&mut points)?;
+                        }
+                        SimplePathSegment::ClosePath=>{}
+                    }
+                }
+            },
+            "polyline"|"polygon"=>if let Some(data)=node.attribute("points") {
+                let numbers=svgtypes::NumberListParser::from(data).collect::<std::result::Result<Vec<_>,_>>()?;
+                for pair in numbers.chunks_exact(2) { renderer_point((pair[0],pair[1]),reference,&mut points)?; }
+            },
+            _=>{}
+        }
+    }
+    Ok(())
+}
+fn renderer_box(original:[f64;4])->Result<()> {
+    let [x,y,width,height]=original;
+    let [left,top,w,h]=original.map(|value|value as f32);
+    let right=left+w;let bottom=top+h;
+    ensure!(original.iter().all(|value|value.is_finite()) && width>0.0 && height>0.0
+        && [left,top,w,h,right,bottom].into_iter().all(f32::is_finite)
+        && right>left && bottom>top,"svg.raster.precision: source bounds collapse in the pinned f32 renderer");
+    let tolerance=width.min(height)*0.0001;
+    ensure!((f64::from(left)-x).abs()<=tolerance && (f64::from(top)-y).abs()<=tolerance
+        && (f64::from(right-left)-width).abs()<=width*0.0001
+        && (f64::from(bottom-top)-height).abs()<=height*0.0001,
+        "svg.raster.precision: source bounds exceed the declared f32 approximation profile");
+    Ok(())
+}
+fn renderer_point(point:(f64,f64),reference:f64,points:&mut std::collections::BTreeMap<(u32,u32),(f64,f64)>)->Result<()> {
+    let (x,y)=point;let converted=(x as f32,y as f32);
+    ensure!([x,y].into_iter().all(|value|value.is_finite()&&value.abs()<=10_000_000.0)
+        && converted.0.is_finite() && converted.1.is_finite()
+        && (f64::from(converted.0)-x).abs()<=reference*0.00001
+        && (f64::from(converted.1)-y).abs()<=reference*0.00001,
+        "svg.raster.precision: absolute path/point geometry exceeds the renderer approximation profile");
+    // Normalize signed zero: the renderer treats both signs as the same point.
+    let key=(if converted.0==0.0{0}else{converted.0.to_bits()},if converted.1==0.0{0}else{converted.1.to_bits()});
+    if let Some(previous)=points.insert(key,point) {
+        ensure!(previous==point,"svg.raster.precision: distinct source points collapse to one renderer point");
+    }
+    ensure!(points.len()<=196_608,"svg.raster.precision: excessive simplified geometry");
     Ok(())
 }

@@ -40,6 +40,7 @@ Do not rewrite historical context to fit current understanding. Amend a record f
 - ADR-0001: Use a directed acyclic graph as the canonical execution model
 - ADR-0002: Keep YAML specifications declarative and versionable
 - ADR-0003: Expose both a standalone CLI and reusable Rust library
+- [ADR-0004: Keep SVG derivatives on one frozen native source boundary](docs/decisions/ADR-0004-native-svg.md) — proposed, 2026-12-07
 
 ## ADR-0001: Use a directed acyclic graph as the canonical execution model
 
