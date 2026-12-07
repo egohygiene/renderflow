@@ -53,6 +53,14 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Bounded local SVG derivatives; source files are retained and never modified.
+    #[command(subcommand_required=true, arg_required_else_help=true)]
+    Svg {
+        #[command(subcommand)]
+        subcommand: SvgCommands,
+    },
+
+
     /// Local generated support metadata, with no raw logs or media conversion.
     Diagnostics {
         #[command(subcommand)]
@@ -307,13 +315,6 @@ pub enum Commands {
             native composition, common execution forest, and shared-stage wrapper;\n\
             render retains both native and common run receipts."
     )]
-    /// Bounded local SVG derivatives; source files are retained and never modified.
-    #[command(subcommand_required=true, arg_required_else_help=true)]
-    Svg {
-        #[command(subcommand)]
-        subcommand: SvgCommands,
-    },
-
     Composition {
         #[command(subcommand)]
         subcommand: CompositionCommands,

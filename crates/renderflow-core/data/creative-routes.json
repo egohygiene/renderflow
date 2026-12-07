@@ -190,6 +190,17 @@
         "strict_pcm_wav"
       ],
       "detail": "The local recognition adapter is authored but unqualified. A discovered executable is not a selected pinned provider/model or proof that inference can run."
+    },
+    {
+      "id": "svg.raster.png",
+      "implementation": "authored_unqualified",
+      "providers": [],
+      "required_configuration": [
+        "execution.svg",
+        "execution.svg.operation.kind=raster",
+        "inert_local_svg_subset"
+      ],
+      "detail": "Built-in independent local SVG-to-PNG raster derivative through the native canonical-build adapter, direct CLI and shared SDK. Exact pixel dimensions, contain/cover/stretch, transparency/opaque background, physical-density metadata and bounded caller PNG text metadata bind the operation identity. Inert supported source vocabulary only; scripts, CSS, text/font resources, images, external references, clipping, gradients and unsupported geometry are refused. Captured source bytes are retained unchanged in a fresh no-replace bundle. Rasterization is lossy and not reversible to SVG; canonical PNG encoding does not imply vector preservation. Runtime, visual and platform qualification remain false."
     }
   ],
   "documentation": {
@@ -282,6 +293,15 @@
         "crates/renderflow-core/src/speech/graph.rs"
       ],
       "guide": "docs/user-guide/speech.md"
+    },
+    "svg.raster.png": {
+      "sources": [
+        "crates/renderflow-core/src/image/svg/admission.rs",
+        "crates/renderflow-core/src/image/svg/raster.rs",
+        "crates/renderflow-core/src/image/svg/build.rs",
+        "crates/renderflow-core/src/planning/build_svg.rs"
+      ],
+      "guide": "docs/svg.md"
     }
   },
   "unsupported_directions": [
