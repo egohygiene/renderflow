@@ -1,8 +1,27 @@
 # SVG viewport derivatives
 
-This candidate prepares Renderflow #532 on the shared SVG build boundary from #531. Compilation, tests, visual checks and native execution have **not run** in this session because the selected build environment failed to start. The source checkpoint does not establish released capability support.
+This candidate implements Renderflow #532 on the shared SVG build boundary from #531. Compilation, tests, visual checks and native execution have **not run** in this session because the selected build environment failed to start. The source checkpoint does not establish released capability support.
 
 A viewport derivative changes the SVG root's width, height and explicitly selected aspect policy. It preserves path coordinates, transforms, IDs, fragment references, accessibility text, namespace declarations and every unrelated XML byte in the admitted source. It creates a separate SVG artifact.
+
+## Use the same native CLI, configuration and SDK
+
+```sh
+renderflow svg viewport --input examples/svg/mark.svg \
+  --output-directory ./svg-viewport-trial --preset icon-64 --dry-run
+renderflow svg viewport --input examples/svg/mark.svg \
+  --output-directory ./svg-viewport-trial --preset icon-64
+renderflow build --config examples/svg/viewport.yaml --dry-run
+renderflow build --config examples/svg/viewport.yaml
+```
+
+The configuration example publishes to its config-relative new bundle `examples/svg/dist/viewport-64`. Each successful build retains original `source.svg`, separate `output.svg`, native plan/run sidecars and canonical build receipts. Existing destinations and portable aliases of reserved evidence filenames are refused. The optional `icon-64` and `tile-512` presets select dimensions for this one algorithm; explicit width/height together override them.
+
+For a missing coordinate system, supply four known source values, for example `--source-view-box=-2,-1,40,20`. Select `--unit px` or `--unit user-units` and `--aspect preserve|meet|slice|stretch` explicitly when needed.
+
+The shared SDK exports `renderflow::svg::{ViewportSettings, ViewportDimension, ViewportUnit, ViewportAspect, SvgOperation, SvgRequest, resolve, execute}`. Select `SvgOperation::Viewport { settings }`. Configuration uses `execution.svg.operation.kind: viewport` and one exact required SVG target. Resolve once, inspect the frozen `viewport_effect`, then execute that same object. Later configuration edits do not change the frozen request; source changes still refuse publication.
+
+The native artifact forest retains the explicit operation, provider, effect and source lineage. Its format-only graph view has no SVG self-edge. Equal source/derivative content hashes remain actual equal hashes with separate artifact lineage and destination; no source-identity export or synthetic content hash is substituted. Fidelity stays conservative and review-required.
 
 ## Select dimensions and source coordinates
 
@@ -56,7 +75,7 @@ The raw library operation returns derivative bytes. The native build integration
 
 ## Qualification
 
-The prepared regression sources cover byte-exact metadata/IDs/references/path preservation, explicit missing geometry, non-square viewBox preservation, aspect policies, invalid dimensions/units/source geometry, idempotence and numeric-entity spelling. Native publication/collision/source-preservation coverage follows integration with #531.
+The prepared regression sources cover byte-exact metadata/IDs/references/path preservation, explicit missing geometry, non-square viewBox preservation, aspect policies, invalid dimensions/units/source geometry, idempotence and numeric-entity spelling. Authored native controls also cover SDK/canonical dry-run and frozen execution, same-format planning, equal-byte lineage, reserved filename collisions, no-clobber publication, source drift and cancellation. These controls remain unexecuted.
 
 Applicable local checks after that integration include:
 

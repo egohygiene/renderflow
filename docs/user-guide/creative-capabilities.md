@@ -6,7 +6,7 @@ generated from [the shared route catalog](https://github.com/egohygiene/renderfl
 embeds the same declarations. Edit the catalog and regenerate these files;
 do not maintain a separate capability table by hand.
 
-The catalog declares **15 routes**: 15 `authored_unqualified`.
+The catalog declares **16 routes**: 16 `authored_unqualified`.
 Authored capability declarations shared with creative doctor, not local provider observations or proof that a configured execution will succeed. No conversion, inference, installation, or discovery is performed when generating this matrix.
 
 `authored_unqualified` means code exists for the stated scope; runtime
@@ -35,6 +35,7 @@ surface, full configuration contract, bounds, and evidence to retain.
 | `subtitle.extract.plain` | `authored_unqualified` | `tool.ffprobe`, `tool.ffmpeg` | [Guide](subtitles.md#inspect-and-extract-existing-subtitle-streams) |
 | `subtitle.streams.inspect` | `authored_unqualified` | `tool.ffprobe` | [Guide](subtitles.md#inspect-and-extract-existing-subtitle-streams) |
 | `svg.raster.png` | `authored_unqualified` | No external provider | [Guide](../svg.md) |
+| `svg.viewport.svg` | `authored_unqualified` | No external provider | [Guide](svg-viewport.md) |
 
 Provider IDs refer to the selected declarations in the
 [tool registry](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/data/tool-registry.yaml).
@@ -237,6 +238,19 @@ Declared requirements:
 - `inert_local_svg_subset`
 
 Sources: [crates/renderflow-core/src/image/svg/admission.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/admission.rs); [crates/renderflow-core/src/image/svg/raster.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/raster.rs); [crates/renderflow-core/src/image/svg/build.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/build.rs); [crates/renderflow-core/src/planning/build_svg.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/planning/build_svg.rs).
+
+### `svg.viewport.svg`
+
+Built-in separate local SVG viewport derivative through the native canonical-build adapter, direct CLI and shared SDK. Only selected unqualified root width/height, explicit aspect policy and an explicitly supplied missing viewBox may change. A valid existing viewBox, artwork/path coordinates, metadata, namespaces, accessibility labels, IDs/references and all nonselected XML bytes are preserved. Supports bounded positive finite unitless/px dimensions; ambiguous source coordinates require caller information or refusal. This is not raster resampling, path-coordinate scaling, source replacement or an ordinary SVG-to-SVG graph self-edge. Even unchanged-byte derivatives retain their distinct frozen operation and lineage. Runtime, visual and platform qualification remain false.
+
+Declared requirements:
+
+- `execution.svg`
+- `execution.svg.operation.kind=viewport`
+- `inert_local_svg_subset`
+- `explicit_source_viewbox_when_missing`
+
+Sources: [crates/renderflow-core/src/image/svg/admission.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/admission.rs); [crates/renderflow-core/src/image/svg/viewport.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/viewport.rs); [crates/renderflow-core/src/image/svg/build.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/image/svg/build.rs); [crates/renderflow-core/src/planning/build_svg.rs](https://github.com/egohygiene/renderflow/blob/main/crates/renderflow-core/src/planning/build_svg.rs).
 
 ## Explicitly unsupported claims and directions
 
