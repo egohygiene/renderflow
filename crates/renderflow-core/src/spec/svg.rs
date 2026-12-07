@@ -48,7 +48,7 @@ pub(crate) fn admit(spec:&SpecV2)->Result<(SvgBuildPolicy,SvgLimits)> {
             "svg.build.policy: the explicit native tool/transform is denied");
     }
     ensure!(!execution.reject_loss_classes.contains(&RejectedLossClass::Lossy),
-        "svg.build.loss: SVG rasterization is lossy");
+        "svg.build.loss: native SVG presentation/raster derivatives require the declared lossy/review policy");
     let mut unsupported=execution.clone();
     unsupported.svg=None;
     unsupported.budgets=Default::default();
@@ -73,8 +73,97 @@ pub(crate) fn admit(spec:&SpecV2)->Result<(SvgBuildPolicy,SvgLimits)> {
 }
 
 /// Extend the canonical schema generator from the same explicit native policy.
-pub(super) fn extend_schema(schema:&mut serde_json::Value) {
-    schema["$defs"]["svgRasterSettings"]=serde_json::json!({
+pub(super) fn extend_schema(schema: &mut serde_json::Value) {
+    schema["$defs"]["svgRasterSettings"] = serde_json::json!({
+  "additionalProperties": false,
+  "properties": {
+    "background": {
+      "pattern": "^(transparent|#[0-9A-Fa-f]{6})$",
+      "type": "string"
+    },
+    "dpi": {
+      "default": 96,
+      "maximum": 600,
+      "minimum": 36,
+      "type": "integer"
+    },
+    "fit": {
+      "default": "contain",
+      "enum": [
+        "contain",
+        "cover",
+        "stretch"
+      ]
+    },
+    "height": {
+      "maximum": 8192,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "Author": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "type": "string"
+        },
+        "Copyright": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "type": "string"
+        },
+        "Description": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "type": "string"
+        },
+        "Title": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "width": {
+      "maximum": 8192,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "width",
+    "height"
+  ],
+  "type": "object"
+});
+    schema["$defs"]["svgViewportDimension"] = serde_json::json!({
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "value",
+    "unit"
+  ],
+  "properties": {
+    "value": {
+      "type": "number",
+      "minimum": 0.000001,
+      "maximum": 10000000
+    },
+    "unit": {
+      "enum": [
+        "user_units",
+        "px"
+      ]
+    }
+  }
+});
+    schema["$defs"]["svgViewportSettings"] = serde_json::json!({
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -83,95 +172,107 @@ pub(super) fn extend_schema(schema:&mut serde_json::Value) {
   ],
   "properties": {
     "width": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 8192
+      "$ref": "#/$defs/svgViewportDimension"
     },
     "height": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 8192
+      "$ref": "#/$defs/svgViewportDimension"
     },
-    "fit": {
+    "source_view_box": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": -10000000,
+              "maximum": 10000000
+            },
+            {
+              "type": "number",
+              "minimum": -10000000,
+              "maximum": 10000000
+            },
+            {
+              "type": "number",
+              "minimum": 0.000001,
+              "maximum": 10000000
+            },
+            {
+              "type": "number",
+              "minimum": 0.000001,
+              "maximum": 10000000
+            }
+          ],
+          "items": false
+        }
+      ]
+    },
+    "aspect": {
       "enum": [
-        "contain",
-        "cover",
+        "preserve",
+        "meet",
+        "slice",
         "stretch"
       ],
-      "default": "contain"
-    },
-    "background": {
-      "type": "string",
-      "pattern": "^(transparent|#[0-9A-Fa-f]{6})$"
-    },
-    "dpi": {
-      "type": "integer",
-      "minimum": 36,
-      "maximum": 600,
-      "default": 96
-    },
-    "metadata": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "Title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
-        },
-        "Description": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
-        },
-        "Author": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
-        },
-        "Copyright": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 4096,
-          "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
-        }
-      }
+      "default": "preserve"
     }
   }
 });
-    schema["$defs"]["svgExecution"]=serde_json::json!({
-  "type": "object",
+    schema["$defs"]["svgExecution"] = serde_json::json!({
   "additionalProperties": false,
+  "properties": {
+    "operation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "settings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "raster"
+            },
+            "settings": {
+              "$ref": "#/$defs/svgRasterSettings"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "settings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "viewport"
+            },
+            "settings": {
+              "$ref": "#/$defs/svgViewportSettings"
+            }
+          }
+        }
+      ]
+    },
+    "schema": {
+      "const": "renderflow.svg-build/v1"
+    }
+  },
   "required": [
     "schema",
     "operation"
   ],
-  "properties": {
-    "schema": {
-      "const": "renderflow.svg-build/v1"
-    },
-    "operation": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "kind",
-        "settings"
-      ],
-      "properties": {
-        "kind": {
-          "const": "raster"
-        },
-        "settings": {
-          "$ref": "#/$defs/svgRasterSettings"
-        }
-      }
-    }
-  }
+  "type": "object"
 });
-    schema["$defs"]["executionPolicy"]["properties"]["svg"]=serde_json::json!({
+    schema["$defs"]["executionPolicy"]["properties"]["svg"] = serde_json::json!({
   "anyOf": [
     {
       "$ref": "#/$defs/svgExecution"
@@ -181,146 +282,72 @@ pub(super) fn extend_schema(schema:&mut serde_json::Value) {
     }
   ]
 });
-    schema["allOf"].as_array_mut().expect("canonical schema has allOf").push(serde_json::json!({
+    let condition = serde_json::json!({
   "if": {
-    "required": [
-      "execution"
-    ],
     "properties": {
       "execution": {
-        "required": [
-          "svg"
-        ],
         "properties": {
           "svg": {
             "type": "object"
           }
-        }
+        },
+        "required": [
+          "svg"
+        ]
       }
-    }
+    },
+    "required": [
+      "execution"
+    ]
   },
   "then": {
     "properties": {
-      "sources": {
-        "minItems": 1,
-        "maxItems": 1,
-        "items": {
-          "required": [
-            "path",
-            "format"
-          ],
-          "properties": {
-            "kind": {
-              "const": "artifact"
-            },
-            "format": {
-              "const": "svg"
-            },
-            "uri": {
-              "type": "null"
-            },
-            "members": {
-              "maxItems": 0
-            },
-            "geometry": {
-              "type": "null"
-            },
-            "immutable": {
-              "const": true
-            },
-            "media_type": {
-              "enum": [
-                "image/svg+xml",
-                null
-              ]
-            }
-          }
-        }
-      },
-      "targets": {
-        "properties": {
-          "exact": {
-            "minItems": 1,
-            "maxItems": 1,
-            "items": {
-              "required": [
-                "format"
-              ],
-              "properties": {
-                "format": {
-                  "const": "png"
-                },
-                "requirement": {
-                  "const": "required"
-                },
-                "options": {
-                  "maxProperties": 0
-                },
-                "id": {
-                  "type": "null"
-                },
-                "role": {
-                  "type": "null"
-                },
-                "family": {
-                  "type": "null"
-                },
-                "capability": {
-                  "type": "null"
-                },
-                "transform": {
-                  "type": "null"
-                },
-                "provider": {
-                  "type": "null"
-                },
-                "variant": {
-                  "type": "null"
-                },
-                "preset": {
-                  "type": "null"
-                },
-                "template": {
-                  "type": "null"
-                }
-              }
-            }
-          },
-          "profiles": {
-            "maxItems": 0
-          },
-          "all_reachable": {
-            "const": false
-          },
-          "include": {
-            "$ref": "#/$defs/compositionEmptySelectors"
-          },
-          "exclude": {
-            "$ref": "#/$defs/compositionEmptySelectors"
-          },
-          "intermediates": {
-            "const": "cache_only"
-          }
-        }
-      },
       "execution": {
+        "$comment": "Rust native SVG admission additionally rejects every non-default unsupported execution field and enforces pixel/storage and tool/transform gates; declarations do not establish platform qualification.",
         "properties": {
+          "ai": {
+            "const": "deny"
+          },
+          "briefing": {
+            "type": "null"
+          },
           "composition": {
             "type": "null"
           },
-          "presentation": {
+          "fixed_layout_epub": {
             "type": "null"
           },
-          "briefing": {
+          "hygiene_policy": {
             "type": "null"
           },
           "lyrics": {
             "type": "null"
           },
-          "speech": {
+          "max_parallel": {
+            "const": 1
+          },
+          "minimum_fidelity": {
             "type": "null"
           },
-          "subtitles": {
+          "network": {
+            "const": "deny"
+          },
+          "optimization": {
+            "const": "balanced"
+          },
+          "presentation": {
+            "type": "null"
+          },
+          "print_pdf_interior": {
+            "type": "null"
+          },
+          "publication_policy": {
+            "type": "null"
+          },
+          "redaction_policy": {
+            "type": "null"
+          },
+          "retry_policy": {
             "type": "null"
           },
           "screenplay": {
@@ -335,59 +362,19 @@ pub(super) fn extend_schema(schema:&mut serde_json::Value) {
           "screenplay_recovery": {
             "type": "null"
           },
-          "print_pdf_interior": {
+          "speech": {
             "type": "null"
           },
-          "fixed_layout_epub": {
-            "type": "null"
-          },
-          "hygiene_policy": {
-            "type": "null"
-          },
-          "publication_policy": {
-            "type": "null"
-          },
-          "redaction_policy": {
-            "type": "null"
-          },
-          "retry_policy": {
+          "subtitles": {
             "type": "null"
           },
           "timeout_policy": {
             "type": "null"
-          },
-          "minimum_fidelity": {
-            "type": "null"
-          },
-          "max_parallel": {
-            "const": 1
-          },
-          "optimization": {
-            "const": "balanced"
-          },
-          "network": {
-            "const": "deny"
-          },
-          "ai": {
-            "const": "deny"
           }
-        },
-        "$comment": "Rust native SVG admission additionally rejects every non-default unsupported execution field and enforces pixel/storage and tool/transform gates; declarations do not establish platform qualification."
-      },
-      "profiles": {
-        "maxProperties": 0
-      },
-      "variables": {
-        "maxProperties": 0
+        }
       },
       "hygiene": {
         "maxProperties": 0
-      },
-      "publication": {
-        "type": "null"
-      },
-      "transforms": {
-        "type": "null"
       },
       "output": {
         "properties": {
@@ -398,8 +385,232 @@ pub(super) fn extend_schema(schema:&mut serde_json::Value) {
             "const": "{source.id}/{target.role}.{ext}"
           }
         }
+      },
+      "profiles": {
+        "maxProperties": 0
+      },
+      "publication": {
+        "type": "null"
+      },
+      "sources": {
+        "items": {
+          "properties": {
+            "format": {
+              "const": "svg"
+            },
+            "geometry": {
+              "type": "null"
+            },
+            "immutable": {
+              "const": true
+            },
+            "kind": {
+              "const": "artifact"
+            },
+            "media_type": {
+              "enum": [
+                "image/svg+xml",
+                null
+              ]
+            },
+            "members": {
+              "maxItems": 0
+            },
+            "uri": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "path",
+            "format"
+          ]
+        },
+        "maxItems": 1,
+        "minItems": 1
+      },
+      "targets": {
+        "properties": {
+          "all_reachable": {
+            "const": false
+          },
+          "exact": {
+            "items": {
+              "properties": {
+                "capability": {
+                  "type": "null"
+                },
+                "family": {
+                  "type": "null"
+                },
+                "format": {
+                  "enum": [
+                    "png",
+                    "svg"
+                  ]
+                },
+                "id": {
+                  "type": "null"
+                },
+                "options": {
+                  "maxProperties": 0
+                },
+                "preset": {
+                  "type": "null"
+                },
+                "provider": {
+                  "type": "null"
+                },
+                "requirement": {
+                  "const": "required"
+                },
+                "role": {
+                  "type": "null"
+                },
+                "template": {
+                  "type": "null"
+                },
+                "transform": {
+                  "type": "null"
+                },
+                "variant": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "maxItems": 1,
+            "minItems": 1
+          },
+          "exclude": {
+            "$ref": "#/$defs/compositionEmptySelectors"
+          },
+          "include": {
+            "$ref": "#/$defs/compositionEmptySelectors"
+          },
+          "intermediates": {
+            "const": "cache_only"
+          },
+          "profiles": {
+            "maxItems": 0
+          }
+        }
+      },
+      "transforms": {
+        "type": "null"
+      },
+      "variables": {
+        "maxProperties": 0
       }
-    }
+    },
+    "allOf": [
+      {
+        "if": {
+          "required": [
+            "execution"
+          ],
+          "properties": {
+            "execution": {
+              "required": [
+                "svg"
+              ],
+              "properties": {
+                "svg": {
+                  "required": [
+                    "operation"
+                  ],
+                  "properties": {
+                    "operation": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "raster"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "targets": {
+              "properties": {
+                "exact": {
+                  "items": {
+                    "properties": {
+                      "format": {
+                        "const": "png"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "if": {
+          "required": [
+            "execution"
+          ],
+          "properties": {
+            "execution": {
+              "required": [
+                "svg"
+              ],
+              "properties": {
+                "svg": {
+                  "required": [
+                    "operation"
+                  ],
+                  "properties": {
+                    "operation": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "viewport"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "targets": {
+              "properties": {
+                "exact": {
+                  "items": {
+                    "properties": {
+                      "format": {
+                        "const": "svg"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
   }
-}));
+});
+    if let Some(conditions) = schema.get_mut("allOf").and_then(serde_json::Value::as_array_mut) {
+        conditions.push(condition);
+    } else {
+        schema["allOf"] = serde_json::json!([condition]);
+    }
 }
