@@ -30,3 +30,5 @@ pub mod watch;
 /// Generated bundle members and the final receipt bytes, with unchanged layout.
 type BundleMember = (String, Vec<u8>);
 pub(super) type BundlePayload = (Vec<BundleMember>, Vec<u8>);
+
+pub mod svg;

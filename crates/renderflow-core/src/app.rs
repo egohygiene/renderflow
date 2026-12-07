@@ -236,6 +236,7 @@ pub fn run_cli(cli: Cli) -> Result<()> {
                 commands::font::run_css(&registry, output.as_deref())?
             }
         },
+        Some(Commands::Svg { subcommand }) => commands::svg::run(subcommand)?,
         Some(Commands::Composition { subcommand }) => match subcommand {
             CompositionCommands::Inspect { input } => commands::composition::run_inspect(&input)?,
             CompositionCommands::Plan(arguments) => commands::composition::run_plan(arguments)?,
