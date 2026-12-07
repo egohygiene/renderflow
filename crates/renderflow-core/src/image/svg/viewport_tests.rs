@@ -142,6 +142,16 @@ fn malformed_source_geometry_is_refused_before_root_attribute_repairs() {
         );
         assert!(transform(&source, &request(64.0, 64.0)).is_err(), "{attributes}");
     }
+    for child in [
+        r#"<path d="M0 0 L1e100 2"/>"#,
+        r#"<g transform="translate(1e100)"><path d="M0 0 L1 1"/></g>"#,
+        r#"<circle d="M0 0 L1 1" r="2"/>"#,
+    ] {
+        let source = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 20\">{child}</svg>"
+        );
+        assert!(transform(&source, &request(64.0, 64.0)).is_err(), "{child}");
+    }
     let source = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>"#;
     assert!(transform(source, &request(64.0, 64.0)).is_err());
 }
