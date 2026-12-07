@@ -328,3 +328,15 @@ fn local_and_nested_translation_precision_is_relative_to_source_extent() {
     let ordinary=br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><g transform="translate(0.25 0.25)"><g transform="translate(0.5 0.5)"><rect width="20" height="10" fill="#ff0000"/></g></g></svg>"##;
     assert!(raster::plan(ordinary,&settings(RasterFit::Contain,"transparent")).is_ok());
 }
+
+#[test]
+fn implicit_view_box_mapping_refuses_large_origin_arithmetic_cancellation() {
+    let source=br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="9000000 9000000 3 3"><rect x="9000001" y="9000001" width="1" height="1" fill="#ff0000"/></svg>"##;
+    assert!(raster::plan(source,&settings(RasterFit::Contain,"transparent")).is_err());
+    // The magnitude budget is relative to each axis, so centered tiny and
+    // asymmetric source viewports are not rejected merely for their scale.
+    for source in [
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0.000001 0.000001"><rect width="0.000001" height="0.000001" fill="#ff0000"/></svg>"##.as_slice(),
+        br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1"><rect width="1000" height="1" fill="#ff0000"/></svg>"##.as_slice(),
+    ] { assert!(raster::plan(source,&settings(RasterFit::Contain,"transparent")).is_ok()); }
+}
