@@ -18,7 +18,7 @@ use crate::evidence::verification::VerificationLimits;
 use crate::graph::{ArtifactForest, ForestBranch, ForestBranchState, ForestExecutionEvidence,
     ForestTargetExecution, ForestTargetOutcome, FOREST_EXECUTION_SCHEMA_V1};
 use crate::process::ProcessCancellationToken;
-use super::{admission, raster, SvgOperation, SVG_PLAN_V1, SVG_PROVIDER};
+use super::{admission, raster, SvgOperation, SVG_PLAN_V1, SVG_TOOL_ID, SVG_TRANSFORM_ID};
 
 #[derive(Debug, Clone)]
 pub struct SvgRequest {
@@ -26,7 +26,7 @@ pub struct SvgRequest {
     pub operation: SvgOperation,
     pub output_name: String,
 }
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SvgLimits {
     pub max_output_bytes: u64,
@@ -82,6 +82,7 @@ fn filename(value:&str,format:&str)->Result<()> {
     ensure!(value.len() <= 128 && !value.starts_with('.') && value.ends_with(&format!(".{format}"))
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)),
         "svg.output.name: choose a bounded plain filename with the operation's extension");
+    ensure!(!["source.svg","svg-plan.json","svg-run.json","build-plan.json","renderflow-run.json"].contains(&value), "svg.output.name: reserved evidence filename");
     let stem=value.split('.').next().unwrap_or_default().to_ascii_uppercase();
     ensure!(!matches!(stem.as_str(),"CON"|"PRN"|"AUX"|"NUL"|"COM1"|"COM2"|"COM3"|"COM4"|"COM5"|"COM6"|"COM7"|"COM8"|"COM9"|"LPT1"|"LPT2"|"LPT3"|"LPT4"|"LPT5"|"LPT6"|"LPT7"|"LPT8"|"LPT9"),
         "svg.output.name: reserved portable filename");
@@ -99,7 +100,9 @@ pub fn resolve(request:SvgRequest,limits:SvgLimits)->Result<ResolvedSvg> {
     let relative=request.input.file_name().and_then(|name|name.to_str()).context("svg.source.path: UTF-8 filename required")?.to_owned();
     let path=root.path.join(&relative);
     let mut bytes=Vec::new();
-    File::open(&path)?.take(admission::MAX_INPUT_BYTES as u64+1).read_to_end(&mut bytes)?;
+    let file=File::open(&path)?;
+    ensure!(files::same_identity(&before,&file.metadata()?,true),"svg.source.changed: source changed before bounded capture");
+    file.take(admission::MAX_INPUT_BYTES as u64+1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() <= admission::MAX_INPUT_BYTES, "svg.source.bytes: input grew beyond its bound");
     let document=admission::parse_document(&bytes)?;
     let geometry=admission::inspect_document(&document)?;
@@ -110,11 +113,12 @@ pub fn resolve(request:SvgRequest,limits:SvgLimits)->Result<ResolvedSvg> {
     let source_sha256=digest(&bytes);
     let intent_sha256=sha256_serialized(&json!({
         "schema":SVG_PLAN_V1,"source":source_sha256,"bytes":bytes.len(),"geometry":geometry,
-        "operation":request.operation,"output_name":request.output_name,"provider":SVG_PROVIDER,"limits":limits
+        "operation":request.operation,"output_name":request.output_name,"provider":request.operation.provider_profile(),"limits":limits
     }))?.value;
+    let provider_profile=request.operation.provider_profile();
     let plan=SvgPlan{schema:SVG_PLAN_V1.to_owned(),source_sha256,source_bytes:bytes.len() as u64,geometry,
         operation:request.operation,output_name:request.output_name,output_format:format.to_owned(),
-        provider_profile:SVG_PROVIDER.to_owned(),raster_geometry,limits,intent_sha256,
+        provider_profile:provider_profile.to_owned(),raster_geometry,limits,intent_sha256,
         runtime_qualified:false,review_required:true};
     let snapshot=SourceSnapshot{requested:request.input,root,relative,metadata:before,bytes};
     let resolved=ResolvedSvg{plan,snapshot};
@@ -179,13 +183,13 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
     let mut source_evidence=ArtifactEvidence::from_artifact(&source,"source",ArtifactRole::Source,"source.svg",
         ProducerEvidence::source(),ValidationState::Valid,FidelityDeclaration::Lossless);
     source_evidence.validation_evidence.push(ValidatorEvidence{validator_id:"svg.inert_source".to_owned(),
-        validator_version:"1".to_owned(),provider:SVG_PROVIDER.to_owned(),state:ValidationState::Valid,diagnostics:Vec::new()});
-    let producer=ProducerEvidence{system:"renderflow".to_owned(),transform:Some("native.svg".to_owned()),
-        capability:Some("svg.raster.png".to_owned()),provider:Some(SVG_PROVIDER.to_owned()),version:Some("1".to_owned())};
+        validator_version:"1".to_owned(),provider:resolved.plan.operation.provider_profile().to_owned(),state:ValidationState::Valid,diagnostics:Vec::new()});
+    let producer=ProducerEvidence{system:"renderflow".to_owned(),transform:Some(SVG_TRANSFORM_ID.to_owned()),
+        capability:Some(resolved.plan.operation.capability().to_owned()),provider:Some(SVG_TOOL_ID.to_owned()),version:Some("1".to_owned())};
     let mut output_evidence=ArtifactEvidence::from_artifact(&terminal,"svg-derivative",ArtifactRole::Terminal,
         &resolved.plan.output_name,producer,ValidationState::Valid,fidelity(&resolved.plan.operation));
-    output_evidence.validation_evidence.push(ValidatorEvidence{validator_id:"svg.raster.canonical_png".to_owned(),
-        validator_version:"1".to_owned(),provider:SVG_PROVIDER.to_owned(),state:ValidationState::Valid,diagnostics:Vec::new()});
+    output_evidence.validation_evidence.push(ValidatorEvidence{validator_id:resolved.plan.operation.validator().to_owned(),
+        validator_version:"1".to_owned(),provider:resolved.plan.operation.provider_profile().to_owned(),state:ValidationState::Valid,diagnostics:Vec::new()});
     let mut observed_forest=forest(&resolved.plan);
     observed_forest.produced_artifacts=vec![terminal.id().to_string()];
     observed_forest.execution=Some(ForestExecutionEvidence{schema:FOREST_EXECUTION_SCHEMA_V1.to_owned(),
@@ -202,8 +206,8 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
         state:RunState::Complete,artifact_manifest:ArtifactManifest{schema_version:ARTIFACT_MANIFEST_SCHEMA_V1.to_owned(),
             run_id:id,output_dir:".".to_owned(),outputs:vec![resolved.plan.output_name.clone()],
             artifacts:vec![source_evidence,output_evidence]},steps:vec![StepEvidence{
-                step_id:"svg.native.operation".to_owned(),transform:"native.svg".to_owned(),transform_version:"1".to_owned(),
-                capability:Some("svg.raster.png".to_owned()),provider:Some(SVG_PROVIDER.to_owned()),
+                step_id:"svg.native.operation".to_owned(),transform:SVG_TRANSFORM_ID.to_owned(),transform_version:"1".to_owned(),
+                capability:Some(resolved.plan.operation.capability().to_owned()),provider:Some(SVG_TOOL_ID.to_owned()),
                 input_artifacts:vec![source.id().to_string()],output_artifacts:vec![terminal.id().to_string()],
                 configuration_digest:sha256_serialized(&resolved.plan.operation)?,started_at_unix_ms:started,
                 completed_at_unix_ms:completed,duration_ms:completed-started,state:StepState::Complete,
@@ -215,7 +219,7 @@ pub fn execute(resolved:&ResolvedSvg,output:&Path,cancellation:&ProcessCancellat
     write_new(&held_output,"svg-plan.json",&serde_json::to_vec_pretty(&resolved.plan)?)?;
     check(cancellation)?;
     resolved.verify_source(cancellation)?;
-    write_new(&held_output,"renderflow-run.json",&serde_json::to_vec_pretty(&manifest)?)?;
+    write_new(&held_output,"svg-run.json",&serde_json::to_vec_pretty(&manifest)?)?;
     Ok(manifest)
 }
 pub(crate) fn write_new(root:&BundleRoot,name:&str,bytes:&[u8])->Result<PathBuf> {

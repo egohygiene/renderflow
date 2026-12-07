@@ -17,6 +17,7 @@ use crate::screenplay::recovery::provider::RecoveryExtractionConfig;
 use crate::speech::policy::SpeechPolicy;
 
 mod composition;
+pub(crate) mod svg;
 pub use composition::CompositionBuildPolicy;
 pub(crate) mod presentation;
 pub use presentation::PresentationBuildPolicy;
@@ -578,6 +579,9 @@ impl Default for ValidationPolicy {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExecutionPolicy {
+    /// Explicit bounded native SVG derivative, not general image graph discovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub svg: Option<crate::image::svg::SvgBuildPolicy>,
     /// Explicit manual timed-lyrics classification; no recognition or alignment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lyrics: Option<crate::lyrics::LyricsPolicy>,
@@ -776,6 +780,7 @@ impl FixedLayoutEpubPolicy {
 impl Default for ExecutionPolicy {
     fn default() -> Self {
         Self {
+            svg: None,
             lyrics: None,
             composition: None,
             presentation: None,
@@ -1549,6 +1554,7 @@ impl SpecV2 {
             ));
         }
 
+        svg::validate(self, &mut diagnostics);
         composition::validate(self, &mut diagnostics);
         presentation::validate(self, &mut diagnostics);
         briefing::validate(self, &mut diagnostics);

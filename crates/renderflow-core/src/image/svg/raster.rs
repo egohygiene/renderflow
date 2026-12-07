@@ -22,6 +22,7 @@ pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
     settings.validate()?;
     let document = parse_document(bytes)?;
     for node in document.descendants().filter(roxmltree::Node::is_element) {
+        if let Some(value)=node.attribute("transform") { validate_renderer_transform(value)?; }
         ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "linearGradient" | "radialGradient" | "stop")
             && node.attribute("clip-path").is_none(),
             "svg.raster.subset: use, clipping, gradients and inherited resources are not supported by the initial raster profile");
@@ -123,5 +124,17 @@ pub fn validate_output(bytes:&[u8],settings:&RasterSettings)->Result<()> {
     reader.finish()?;
     ensure!(encode(&rgba,settings)? == bytes,
         "svg.raster.png: PNG bytes/chunks/metadata differ from the declared canonical encoder policy");
+    Ok(())
+}
+
+fn validate_renderer_transform(value:&str)->Result<()> {
+    let value=value.parse::<svgtypes::Transform>().context("svg.raster.transform: cannot compose transform list")?;
+    let transform=tiny_skia::Transform::from_row(value.a as f32,value.b as f32,value.c as f32,value.d as f32,value.e as f32,value.f as f32);
+    ensure!(transform.is_valid(),"svg.raster.transform: composed transform cannot be retained by the pinned f32 renderer");
+    let determinant=f64::from(transform.sx)*f64::from(transform.sy)-f64::from(transform.kx)*f64::from(transform.ky);
+    ensure!(determinant.is_finite() && determinant!=0.0,"svg.raster.transform: singular composed transform is unsupported");
+    let inverse=transform.invert().context("svg.raster.transform: composed transform has no renderer inverse")?;
+    ensure!([inverse.sx,inverse.sy,inverse.kx,inverse.ky,inverse.tx,inverse.ty].into_iter().all(f32::is_finite),
+        "svg.raster.transform: composed transform has a nonfinite renderer inverse");
     Ok(())
 }

@@ -52,12 +52,56 @@
         }
       }
     },
-    "briefingBuildPolicy": {"type": "object", "additionalProperties": false, "properties": {"allow_draft": {"type": "boolean", "default": false}}},
-    "briefingSource": {
-      "required": ["kind", "path"],
+    "briefingBuildPolicy": {
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "kind": {"const": "briefing"}, "path": {"type": "string", "minLength": 1}, "uri": {"type": "null"}, "members": {"maxItems": 0},
-        "sha256": {"type": "null"}, "geometry": {"type": "null"}, "format": {"type": "null"}, "media_type": {"type": "null"}, "role": {"type": "null"}, "detect": {"const": true}, "immutable": {"const": true}
+        "allow_draft": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "briefingSource": {
+      "required": [
+        "kind",
+        "path"
+      ],
+      "properties": {
+        "kind": {
+          "const": "briefing"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uri": {
+          "type": "null"
+        },
+        "members": {
+          "maxItems": 0
+        },
+        "sha256": {
+          "type": "null"
+        },
+        "geometry": {
+          "type": "null"
+        },
+        "format": {
+          "type": "null"
+        },
+        "media_type": {
+          "type": "null"
+        },
+        "role": {
+          "type": "null"
+        },
+        "detect": {
+          "const": true
+        },
+        "immutable": {
+          "const": true
+        }
       }
     },
     "accessibilityMetadata": {
@@ -188,8 +232,8 @@
           "type": "integer"
         },
         "max_loss": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -255,8 +299,8 @@
           "type": "integer"
         },
         "minimum_fidelity": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -408,7 +452,16 @@
             }
           ]
         },
-        "briefing": {"anyOf": [{"$ref": "#/$defs/briefingBuildPolicy"}, {"type": "null"}]},
+        "briefing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/briefingBuildPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "presentation": {
           "anyOf": [
             {
@@ -418,6 +471,9 @@
               "type": "null"
             }
           ]
+        },
+        "svg": {
+          "$ref": "#/$defs/svgExecution"
         }
       },
       "type": "object"
@@ -1058,8 +1114,8 @@
           "$ref": "#/$defs/budgets"
         },
         "minimum_fidelity": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "type": [
             "number",
             "null"
@@ -1761,7 +1817,16 @@
           "default": false,
           "type": "boolean"
         },
-        "audio": {"anyOf": [{"$ref": "#/$defs/audioValidation"}, {"type": "null"}]},
+        "audio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/audioValidation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "failure_mode": {
           "default": "branch_local",
           "enum": [
@@ -2446,6 +2511,103 @@
           "const": true
         }
       }
+    },
+    "svgRasterSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height"
+      ],
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "fit": {
+          "enum": [
+            "contain",
+            "cover",
+            "stretch"
+          ],
+          "default": "contain"
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^(transparent|#[0-9A-Fa-f]{6})$"
+        },
+        "dpi": {
+          "type": "integer",
+          "minimum": 36,
+          "maximum": 600,
+          "default": 96
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+            },
+            "Description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+            },
+            "Author": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+            },
+            "Copyright": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+            }
+          }
+        }
+      }
+    },
+    "svgExecution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "operation"
+      ],
+      "properties": {
+        "schema": {
+          "const": "renderflow.svg-build/v1"
+        },
+        "operation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "settings"
+          ],
+          "properties": {
+            "kind": {
+              "const": "raster"
+            },
+            "settings": {
+              "$ref": "#/$defs/svgRasterSettings"
+            }
+          }
+        }
+      }
     }
   },
   "$id": "https://egohygiene.github.io/renderflow/schemas/renderflow-v2.schema.json",
@@ -2519,25 +2681,197 @@
   "type": "object",
   "allOf": [
     {
-      "if": {"properties": {"sources": {"contains": {"required": ["kind"], "properties": {"kind": {"const": "briefing"}}}}}},
-      "then": {"properties": {
-        "sources": {"minItems": 1, "maxItems": 1, "items": {"$ref": "#/$defs/briefingSource"}},
-        "targets": {"properties": {
-          "exact": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"required": ["format"], "properties": {
-            "format": {"enum": ["briefing_script", "briefing_text", "briefing_html", "briefing_chapters", "briefing_feed", "briefing_audio"]}, "requirement": {"const": "required"}, "options": {"maxProperties": 0},
-            "id": {"type": "null"}, "role": {"type": "null"}, "family": {"type": "null"}, "capability": {"type": "null"}, "transform": {"type": "null"}, "provider": {"type": "null"}, "variant": {"type": "null"}, "preset": {"type": "null"}, "template": {"type": "null"}
-          }}},
-          "profiles": {"maxItems": 0}, "all_reachable": {"const": false}, "include": {"$ref": "#/$defs/compositionEmptySelectors"}, "exclude": {"$ref": "#/$defs/compositionEmptySelectors"}, "intermediates": {"const": "cache_only"}
-        }},
-        "execution": {"properties": {
-          "briefing": {"anyOf": [{"$ref": "#/$defs/briefingBuildPolicy"}, {"type": "null"}]}, "composition": {"type": "null"}, "presentation": {"type": "null"}, "lyrics": {"type": "null"},
-          "speech": {"type": "null"}, "subtitles": {"type": "null"}, "screenplay": {"type": "null"}, "screenplay_body": {"type": "null"}, "screenplay_pdf": {"type": "null"}, "screenplay_recovery": {"type": "null"},
-          "max_parallel": {"const": 1}, "optimization": {"const": "balanced"}, "network": {"const": "deny"}, "ai": {"const": "deny"}
-        }},
-        "profiles": {"maxProperties": 0}, "variables": {"maxProperties": 0}, "hygiene": {"maxProperties": 0}, "publication": {"type": "null"}, "transforms": {"type": "null"},
-        "output": {"properties": {"collision": {"const": "error"}, "naming_template": {"const": "{source.id}/{target.role}.{ext}"}}}
-      }},
-      "else": {"properties": {"execution": {"properties": {"briefing": {"type": "null"}}}}}
+      "if": {
+        "properties": {
+          "sources": {
+            "contains": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "briefing"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "sources": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/briefingSource"
+            }
+          },
+          "targets": {
+            "properties": {
+              "exact": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "uniqueItems": true,
+                "items": {
+                  "required": [
+                    "format"
+                  ],
+                  "properties": {
+                    "format": {
+                      "enum": [
+                        "briefing_script",
+                        "briefing_text",
+                        "briefing_html",
+                        "briefing_chapters",
+                        "briefing_feed",
+                        "briefing_audio"
+                      ]
+                    },
+                    "requirement": {
+                      "const": "required"
+                    },
+                    "options": {
+                      "maxProperties": 0
+                    },
+                    "id": {
+                      "type": "null"
+                    },
+                    "role": {
+                      "type": "null"
+                    },
+                    "family": {
+                      "type": "null"
+                    },
+                    "capability": {
+                      "type": "null"
+                    },
+                    "transform": {
+                      "type": "null"
+                    },
+                    "provider": {
+                      "type": "null"
+                    },
+                    "variant": {
+                      "type": "null"
+                    },
+                    "preset": {
+                      "type": "null"
+                    },
+                    "template": {
+                      "type": "null"
+                    }
+                  }
+                }
+              },
+              "profiles": {
+                "maxItems": 0
+              },
+              "all_reachable": {
+                "const": false
+              },
+              "include": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "exclude": {
+                "$ref": "#/$defs/compositionEmptySelectors"
+              },
+              "intermediates": {
+                "const": "cache_only"
+              }
+            }
+          },
+          "execution": {
+            "properties": {
+              "briefing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/briefingBuildPolicy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "composition": {
+                "type": "null"
+              },
+              "presentation": {
+                "type": "null"
+              },
+              "lyrics": {
+                "type": "null"
+              },
+              "speech": {
+                "type": "null"
+              },
+              "subtitles": {
+                "type": "null"
+              },
+              "screenplay": {
+                "type": "null"
+              },
+              "screenplay_body": {
+                "type": "null"
+              },
+              "screenplay_pdf": {
+                "type": "null"
+              },
+              "screenplay_recovery": {
+                "type": "null"
+              },
+              "max_parallel": {
+                "const": 1
+              },
+              "optimization": {
+                "const": "balanced"
+              },
+              "network": {
+                "const": "deny"
+              },
+              "ai": {
+                "const": "deny"
+              }
+            }
+          },
+          "profiles": {
+            "maxProperties": 0
+          },
+          "variables": {
+            "maxProperties": 0
+          },
+          "hygiene": {
+            "maxProperties": 0
+          },
+          "publication": {
+            "type": "null"
+          },
+          "transforms": {
+            "type": "null"
+          },
+          "output": {
+            "properties": {
+              "collision": {
+                "const": "error"
+              },
+              "naming_template": {
+                "const": "{source.id}/{target.role}.{ext}"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "briefing": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
     },
     {
       "if": {
