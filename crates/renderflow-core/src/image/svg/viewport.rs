@@ -76,6 +76,17 @@ pub struct ViewportSettings {
     pub aspect: ViewportAspect,
 }
 
+impl ViewportSettings {
+    pub fn validate(&self) -> Result<()> {
+        self.width.attribute()?;
+        self.height.attribute()?;
+        if let Some(view_box) = self.source_view_box {
+            validate_view_box(view_box)?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ViewportEffect {
@@ -103,6 +114,7 @@ pub fn rewrite(bytes: &[u8], request: &ViewportSettings) -> Result<Vec<u8>> {
 }
 
 pub(crate) fn prepare(bytes: &[u8], request: &ViewportSettings) -> Result<ViewportRewrite> {
+    request.validate()?;
     let document = super::admission::parse_document(bytes)?;
     let geometry = super::admission::inspect_document(&document)?;
     let prepared = rewrite_admitted(bytes, &document, geometry.view_box, request)?;
