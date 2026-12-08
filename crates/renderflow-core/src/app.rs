@@ -675,7 +675,9 @@ mod tests {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        assert!(!String::from_utf8_lossy(&output.stdout).contains("bootstrap-probe-"));
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(!stdout.contains("bootstrap-probe-"));
+        assert!(stdout.contains("embedding-probe-completed"));
         assert!(output.stderr.is_empty());
     }
 
@@ -752,5 +754,6 @@ mod tests {
         ] {
             assert_eq!(rendered.matches(marker).count(), 1);
         }
+        println!("embedding-probe-completed");
     }
 }
