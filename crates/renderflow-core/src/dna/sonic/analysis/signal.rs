@@ -253,10 +253,11 @@ pub(super) fn project(value:&Analysis,selection:&SignalContext,payloads:&BTreeMa
     let mut a=pcm.frame_count;let mut b=48000u64;while b!=0 {let next=a%b;a=b;b=next;}
     ensure!(matches!(technical.schema.as_str(),"aniflow.audio-technical-inspection/v1"|"aniflow.audio-technical-inspection/v2")
         && technical.source==value.source.artifact && technical.provider.id=="org.egohygiene.aniflow.audio-inspection"
-        && technical.provider.version==if native {"2.0.0"}else{"1.0.0"} && technical.container=="wav"
+        && technical.provider.version==(if native {"2.0.0"}else{"1.0.0"}) && technical.container=="wav"
         && technical.codec=="pcm_s16le" && technical.sample_format=="s16" && technical.stream_index==0
         && technical.sample_rate_hz==48000 && technical.channels==pcm.channels && technical.frame_count==pcm.frame_count
         && technical.duration==(Origin{numerator:pcm.frame_count/a,denominator:48000/a})
+        && technical.implementation_sha256==report.implementation_sha256
         && technical.pcm_bitrate_bits_per_second==48000*u64::from(pcm.channels)*16
         && technical.pcm_sha256==pcm_sha256 && technical.decoded_pcm_sha256==pcm_sha256
         && technical.decode_complete && technical.source_unchanged && technical.tools==report.tools
@@ -273,7 +274,13 @@ pub(super) fn project(value:&Analysis,selection:&SignalContext,payloads:&BTreeMa
     let inspection_cap=capability(&upstream,"aniflow/audio-technical-inspection","audio-inspection-provider",&["source_audio","technical"])?;
     ensure!(inspection_cap.status=="complete" && inspection_cap.diagnostic_ids.is_empty(),"sonic.signal.inspection_complete");
     measurements(&report,pcm)?;
-    if cap.status=="complete" {ensure!([&report.integrated_loudness,&report.loudness_range,&report.true_peak].iter().all(|m|matches!(m.value,MeterValue::Measured{..})),"sonic.signal.complete_with_unavailable");}
+    let partial=report.channels.iter().any(|c|c.sample_peak_ratio==0.0)
+        || [&report.integrated_loudness,&report.loudness_range,&report.true_peak].iter().any(|m|matches!(m.value,MeterValue::Unavailable{..}))
+        || report.short_term_status!=json!({"kind":"measured"})
+        || report.short_term.iter().any(|w|matches!(w.measurement.value,MeterValue::Unavailable{..}));
+    ensure!(cap.status==(if partial {"partial"}else{"complete"}),"sonic.signal.capability_status");
+    ensure!((value.status=="complete")==value.capabilities.iter().all(|c|c.status=="complete"),"sonic.signal.analysis_status");
+    ensure!(value.status!="complete" || !value.diagnostics.iter().any(|d|d["severity"]=="error"),"sonic.signal.complete_diagnostics");
     let tools_sha256=local::sha256(&serde_json::to_vec(&declaration.tools)?);
     let mut facts=Vec::new();
     for (field,dimension,unit,m) in [
