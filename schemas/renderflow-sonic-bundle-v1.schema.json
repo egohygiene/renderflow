@@ -178,9 +178,16 @@
           "maxLength": 128
         },
         "value": {
-          "type": [
-            "string",
-            "number"
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            {
+              "$ref": "#/$defs/signal_meter_value"
+            }
           ]
         },
         "origin": {
@@ -227,6 +234,272 @@
         "confidence",
         "evidence",
         "correction_of"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "dimension": {
+                "enum": [
+                  "sonic.technical.integrated_loudness_lufs",
+                  "sonic.technical.loudness_range_lu",
+                  "sonic.technical.true_peak_dbtp"
+                ]
+              }
+            },
+            "required": [
+              "dimension"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/signal_meter_value"
+              },
+              "evidence": {
+                "$ref": "#/$defs/signal_evidence"
+              },
+              "origin": {
+                "const": "source_reported"
+              },
+              "class": {
+                "const": "deterministic"
+              },
+              "confidence": {
+                "const": {
+                  "kind": "not_applicable"
+                }
+              },
+              "correction_of": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dimension": {
+                "const": "sonic.technical.integrated_loudness_lufs"
+              }
+            },
+            "required": [
+              "dimension"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "properties": {
+                  "unit": {
+                    "const": "LUFS"
+                  },
+                  "measurement": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "measured"
+                          },
+                          "value": {
+                            "type": "number",
+                            "exclusiveMinimum": -70,
+                            "maximum": 24
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "reason"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "unavailable"
+                          },
+                          "reason": {
+                            "enum": [
+                              "silent_input",
+                              "insufficient_duration",
+                              "below_absolute_gate"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "evidence": {
+                "properties": {
+                  "report_pointer": {
+                    "const": "/integrated_loudness"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dimension": {
+                "const": "sonic.technical.loudness_range_lu"
+              }
+            },
+            "required": [
+              "dimension"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "properties": {
+                  "unit": {
+                    "const": "LU"
+                  },
+                  "measurement": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "measured"
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 400
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "reason"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "unavailable"
+                          },
+                          "reason": {
+                            "enum": [
+                              "silent_input",
+                              "insufficient_duration",
+                              "insufficient_gated_windows"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "evidence": {
+                "properties": {
+                  "report_pointer": {
+                    "const": "/loudness_range"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dimension": {
+                "const": "sonic.technical.true_peak_dbtp"
+              }
+            },
+            "required": [
+              "dimension"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "properties": {
+                  "unit": {
+                    "const": "dBTP"
+                  },
+                  "measurement": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "measured"
+                          },
+                          "value": {
+                            "type": "number",
+                            "minimum": -400,
+                            "maximum": 24
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "reason"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "unavailable"
+                          },
+                          "reason": {
+                            "enum": [
+                              "silent_input"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "evidence": {
+                "properties": {
+                  "report_pointer": {
+                    "const": "/true_peak"
+                  }
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "input": {
@@ -296,6 +569,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 4096
+        },
+        "selected_signal_omissions": {
+          "$ref": "#/$defs/signal_omissions"
         }
       },
       "required": [
@@ -359,6 +635,12 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1
+        },
+        "normalized_signal_facts": {
+          "const": 3
+        },
+        "signal_contract_revision": {
+          "const": "d5290bef8ec77901010ac9e69be541fc122c21ac"
         }
       },
       "required": [
@@ -369,6 +651,43 @@
         "native_validation",
         "provider_authentication",
         "contract_revision"
+      ],
+      "dependentRequired": {
+        "normalized_signal_facts": [
+          "signal_contract_revision"
+        ],
+        "signal_contract_revision": [
+          "normalized_signal_facts"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "normalized_signal_facts"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unprojected": {
+                "required": [
+                  "selected_signal_omissions"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "unprojected": {
+                "not": {
+                  "required": [
+                    "selected_signal_omissions"
+                  ]
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "companion": {
@@ -1015,6 +1334,323 @@
         "companions",
         "confidence_contract"
       ]
+    },
+    "signal_meter_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measurement",
+        "unit",
+        "method",
+        "channel_scope"
+      ],
+      "properties": {
+        "measurement": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "value"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "measured"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": -400,
+                  "maximum": 400
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "reason"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "enum": [
+                    "silent_input",
+                    "insufficient_duration",
+                    "below_absolute_gate",
+                    "insufficient_gated_windows"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "unit": {
+          "enum": [
+            "LUFS",
+            "LU",
+            "dBTP"
+          ]
+        },
+        "method": {
+          "const": "EBU R128 / legacy_ebur128"
+        },
+        "channel_scope": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "signal_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_sha256",
+        "report_sha256",
+        "report_pointer",
+        "contract_revision",
+        "source_sha256",
+        "source_pcm_sha256",
+        "source_sample_rate_hz",
+        "source_frame_count",
+        "channel_scope",
+        "provider_lock_sha256",
+        "technical_provider_lock_sha256",
+        "technical_sha256",
+        "inspection_analysis_sha256",
+        "provider_declaration",
+        "method_sha256",
+        "commands_sha256",
+        "provider_authentication",
+        "native_validation",
+        "runtime_qualified",
+        "compliance_or_quality_approval"
+      ],
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "report_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "report_pointer": {
+          "enum": [
+            "/integrated_loudness",
+            "/loudness_range",
+            "/true_peak"
+          ]
+        },
+        "contract_revision": {
+          "const": "d5290bef8ec77901010ac9e69be541fc122c21ac"
+        },
+        "source_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "source_pcm_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "source_sample_rate_hz": {
+          "const": 48000
+        },
+        "source_frame_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 28800000
+        },
+        "channel_scope": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "provider_lock_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "technical_provider_lock_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "technical_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "inspection_analysis_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "provider_declaration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "implementation_sha256",
+            "configuration_sha256",
+            "tools_sha256"
+          ],
+          "properties": {
+            "id": {
+              "const": "org.egohygiene.aniflow.audio-signal"
+            },
+            "version": {
+              "const": "2.0.0"
+            },
+            "implementation_sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$",
+              "not": {
+                "pattern": "[^a-f0-9]"
+              }
+            },
+            "configuration_sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$",
+              "not": {
+                "pattern": "[^a-f0-9]"
+              }
+            },
+            "tools_sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$",
+              "not": {
+                "pattern": "[^a-f0-9]"
+              }
+            }
+          }
+        },
+        "method_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "commands_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "not": {
+            "pattern": "[^a-f0-9]"
+          }
+        },
+        "provider_authentication": {
+          "const": "not_established"
+        },
+        "native_validation": {
+          "const": "bounded_signal_projection_only; measurements_not_recomputed"
+        },
+        "runtime_qualified": {
+          "const": false
+        },
+        "compliance_or_quality_approval": {
+          "const": "not_granted"
+        }
+      }
+    },
+    "signal_omissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "channel_statistics",
+        "short_term_windows",
+        "silence_regions",
+        "clipping_regions",
+        "scope"
+      ],
+      "properties": {
+        "channel_statistics": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "short_term_windows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "silence_regions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "clipping_regions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "scope": {
+          "const": "Only selected integrated loudness, LRA and true peak values/statuses are projected; no new timeline or musical inference."
+        }
+      }
     }
   },
   "$comment": "All serialized outputs are candidates. Runtime cross-checks exact IDs, bytes and selected evidence; no provider authentication, native semantic proof or creative/release approval is conferred."

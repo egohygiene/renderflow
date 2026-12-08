@@ -16,6 +16,9 @@ fn topic(dimension: &str) -> &'static str {
     if dimension == "sonic.score.inferred_note" {
         return "note_candidates";
     }
+    if matches!(dimension,"sonic.technical.integrated_loudness_lufs"|"sonic.technical.loudness_range_lu"|"sonic.technical.true_peak_dbtp") {
+        return "metering";
+    }
     if dimension.starts_with("sonic.technical.") {
         "technical"
     } else if dimension.starts_with("sonic.rhythm.") {
@@ -32,6 +35,7 @@ fn topic(dimension: &str) -> &'static str {
 }
 
 pub(super) const DESCRIPTION_REVISION: &str = "sonic-evidence-description/2";
+pub(super) const SIGNAL_DESCRIPTION_REVISION:&str="sonic-evidence-description/3";
 pub(super) const GUIDANCE_REVISION: &str = "renderflow.sonic-guidance/2";
 fn shorten(text: &str, maximum: usize) -> String {
     const END: &str = " [excerpt; complete fact retained in Sonic DNA]";
@@ -69,11 +73,25 @@ fn confidence(fact: &SonicFact) -> String {
         Confidence::NotApplicable => "no probabilistic confidence applies".into(),
     }
 }
+
+fn meter_line(fact:&SonicFact)->String {
+    let label=match fact.dimension.as_str() {
+        "sonic.technical.integrated_loudness_lufs"=>"integrated loudness",
+        "sonic.technical.loudness_range_lu"=>"loudness range",
+        _=>"true peak",
+    };
+    let m=&fact.value["measurement"];
+    let reported=if m["kind"]=="measured" {format!("{} {}",m["value"],fact.value["unit"].as_str().unwrap_or("unavailable unit"))}
+        else{format!("unavailable ({})",m["reason"].as_str().unwrap_or("unspecified"))};
+    format!("Source-reported {label}: {reported}; method EBU R128 / legacy_ebur128. Source/PCM bytes and declared tool/method identities are bound; values were not recomputed and provider authenticity is not established.")
+}
+
 pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
     let mut sections = Vec::new();
     let mut displayed = 0;
     for family in [
         "technical",
+        "metering",
         "rhythm",
         "harmony",
         "arrangement",
@@ -95,18 +113,19 @@ pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
             "rhythm"|"harmony"=>"Reported values remain separate; no preferred estimate or correction is selected. ",
             "note_candidates"=>"These are projected unreviewed note candidates, not an authored score or identified instrument. ",
             "lineage"=>"Declared stem relationships do not establish original-mix sample alignment or instrument/voice identity. ",
+            "metering"=>"Supplied meter values describe source-relative measurements, not normalization targets, mastering quality or standards compliance. ",
             "lyrics"=>"Supplied timed-text structure is not word accuracy, alignment or lyrical meaning. ",
             _=>"Selected evidence facts with their original uncertainty and scope. ",
         }.to_owned();
         for fact in &selected {
-            let mut line = format!(
+            let mut line = if family=="metering" {meter_line(fact)}else{format!(
                 "{}: {}. Origin {:?}, class {:?}; {}.",
                 fact.dimension,
                 excerpt(&fact.value),
                 fact.origin,
                 fact.class,
                 confidence(fact)
-            );
+            )};
             if let Some(original) = &fact.correction_of {
                 line.push_str(&format!(
                     " Separately declared correction of {original}; original retained."
@@ -131,7 +150,7 @@ pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
             text.push(' ');
         }
         sections.push(DescriptionSection {
-            topic: if matches!(family, "lineage" | "note_candidates") {
+            topic: if family=="metering" {"technical"} else if matches!(family, "lineage" | "note_candidates") {
                 "arrangement"
             } else {
                 family

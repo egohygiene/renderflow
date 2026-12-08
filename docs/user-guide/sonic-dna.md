@@ -372,3 +372,45 @@ builds, schema checks, runtime/provider/media/model or CI execution occurred.
 The older drafts remain open until reviewed for reconciliation, and conversion
 map draft #500 is outside this integration. #397 acceptance and the final
 qualification pass under Flow #88 remain open.
+
+
+## Selected v2 meter evidence
+
+A current additive profile can project the three global values/statuses from a
+retained Aniflow `audio-signal-measurements/v2` companion. Add this explicit
+selection to the matching `analyses[]` entry:
+
+```json
+"signal_context": { "artifact_id": "signal" }
+```
+
+Supply the producer's normalized `aniflow.audio-analysis/v1` manifest through
+`file`. Its `evidence_files` must retain the exact `signal`, `technical` and
+upstream inspection `analysis` artifacts already declared by that manifest.
+This profile admits only native 48 kHz mono/stereo PCM16 WAV and declared
+FFmpeg/ffprobe 8.0.1 identities. It checks source/sample clock, whole-source and
+raw PCM digest joins, both inspection artifacts, provider/configuration/same
+implementation identities, tools, fixed commands/method and measured/unavailable
+states. No analyzer is installed or executed by Renderflow.
+
+The resulting facts are integrated loudness (LUFS), loudness range (LU) and true
+peak (dBTP). Unavailable values retain their reasons; they never become zero.
+Deterministic descriptions cite those source reports and their fixed EBU R128 /
+legacy-ebur128 method. They grant no accuracy, mastering-quality, normalization
+target, standards-compliance or publication approval. These technical facts are
+excluded from creative prompt guidance.
+
+Native signal v3 explicitly lacks those meter values and is refused by this
+selected v2 profile. Other rates/formats, native QC receipts and unselected
+signal/timeline families gain no implicit mapping. Their prior admission and
+opaque/counts-only boundaries remain unchanged.
+
+Omit `signal_context` (or use null) for the earlier behavior and serialized
+field omission. Only selected recipes use normalizer mapping5 and description
+renderer3; absent selection retains mapping4/renderer2 and prior summary keys.
+Current Rust `AnalysisInput` literals additionally supply `signal_context: None`
+for that behavior, alongside the existing MIDI/stem options.
+
+The existing saved-bundle readback checks retained integrity and, when supplied,
+the current original recipe/evidence. It never reobserves a meter or authenticates
+the provider. See [scope, producer pin and qualification](../work/397/SELECTED-SIGNAL-20261208.md).
