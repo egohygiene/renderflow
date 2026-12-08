@@ -12,6 +12,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 mod notes;
 mod stem;
+mod signal;
+pub(super) const SIGNAL_CONTRACT_PIN:&str=signal::CONTRACT_REVISION;
 
 pub const CONTRACT_PIN: &str = "8edb41e3a81ea0015e725144757f6efcb7d4fb0c";
 
@@ -143,6 +145,7 @@ pub(super) struct Projection {
     pub timeline_count: usize,
     pub note_count: usize,
     pub stem_count: usize,
+    pub signal_count:Option<usize>,
     pub unprojected: Value,
 }
 
@@ -162,10 +165,15 @@ pub(super) fn project(
     source_sha256: &str,
     source_size: u64,
     pcm: WavInspection,
+    pcm_sha256:&str,
     retained: &BTreeMap<String, (String, u64)>,
     payloads: &BTreeMap<&str, &[u8]>,
     selection: &super::recipe::AnalysisInput,
 ) -> Result<Projection> {
+    if selection.signal_context.is_some() {
+        let shape:Value=local::parse(bytes)?;
+        signal::manifest_shape(&shape)?;
+    }
     let value: Analysis = local::parse(bytes)?;
     ensure!(
         value.schema == "aniflow.audio-analysis/v1",
@@ -509,17 +517,21 @@ pub(super) fn project(
     } else {
         0
     };
-    Ok(Projection {
-        status: value.status,
-        facts,
-        scalar_count,
-        timeline_count,
-        note_count,
-        stem_count,
-        unprojected: json!({"timelines":value.timelines.len()-projected_timelines,
+    let mut unprojected=json!({"timelines":value.timelines.len()-projected_timelines,
         "semantic_artifacts":value.semantic_artifacts.len()-projected_semantics,"excerpts":value.excerpts.len(),
         "diagnostics":value.diagnostics.len(),"extensions":value.extensions.len(),
-        "scope":"Selected musical timelines and explicitly selected MIDI/stem context only; other temporal/semantic/excerpt payloads remain counts only."}),
+        "scope":"Selected musical timelines and explicitly selected MIDI/stem context only; other temporal/semantic/excerpt payloads remain counts only."});
+    let signal_count=if let Some(context)=&selection.signal_context {
+        let projected=signal::project(&value,context,payloads,&artifacts,&manifest_sha256,pcm,pcm_sha256)?;
+        let count=projected.facts.len();
+        ensure!(facts.len()+count<=500,"sonic.facts.total_count");
+        facts.extend(projected.facts);
+        unprojected["selected_signal_omissions"]=projected.unprojected;
+        unprojected["scope"]=json!("Selected musical/MIDI/stem context and explicitly selected v2 global meter values/statuses only; other temporal/semantic/excerpt/signal payloads remain counts only.");
+        Some(count)
+    }else{None};
+    Ok(Projection {
+        status: value.status,facts,scalar_count,timeline_count,note_count,stem_count,signal_count,unprojected,
     })
 }
 

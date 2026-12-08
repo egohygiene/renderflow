@@ -2,7 +2,7 @@ use crate::ai::AiExecutionPreferenceV1;
 use crate::dna::DnaExtractionPolicy;
 use crate::evidence::files;
 use crate::publication::local;
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -27,6 +27,14 @@ pub struct AnalysisInput {
     pub midi_context: Option<MidiContext>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stem_context: Option<StemContext>,
+    /// Explicit current v2 48 kHz PCM16 meter companion; absent preserves prior behavior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_context: Option<SignalContext>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalContext {
+    pub artifact_id:String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,6 +127,17 @@ pub struct SonicRecipe {
 
 pub fn parse(bytes: &[u8]) -> Result<SonicRecipe> {
     let recipe: SonicRecipe = local::parse(bytes)?;
+    if recipe.analyses.iter().any(|a|a.signal_context.is_some()) {
+        let shape:Value=local::parse(bytes)?;
+        ensure!(shape.is_object(),"sonic.signal.request_object");
+        let rows=shape["analyses"].as_array().context("sonic.signal.analysis_records")?;
+        for (index,analysis) in recipe.analyses.iter().enumerate() {
+            if analysis.signal_context.is_some() {
+                ensure!(rows[index].is_object() && rows[index]["signal_context"].is_object()
+                    && rows[index]["signal_context"]["artifact_id"].is_string(),"sonic.signal.context_object");
+            }
+        }
+    }
     ensure!(recipe.schema_version == SCHEMA, "sonic.schema");
     local::identifier(&recipe.id)?;
     validate_file(&recipe.audio)?;
@@ -190,6 +209,9 @@ pub fn parse(bytes: &[u8]) -> Result<SonicRecipe> {
                     && evidence.contains(context.artifact_id.as_str()),
                 "sonic.midi.selection"
             );
+        }
+        if let Some(context)=&analysis.signal_context {
+            ensure!(context.artifact_id=="signal" && evidence.contains("signal"),"sonic.signal.selection");
         }
         if let Some(context) = &analysis.stem_context {
             local::identifier(&context.lineage_artifact_id)?;
