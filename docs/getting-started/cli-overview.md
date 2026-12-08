@@ -19,6 +19,17 @@ Renderflow exposes a small top-level CLI with focused subcommands.
 - `--verbose` enables DEBUG logging
 - `--debug` enables TRACE logging
 
+Logging uses human-formatted stderr with INFO as the default. If both flags are
+set, `--debug` takes precedence. These flags configure the subscriber only when
+the CLI successfully installs it.
+
+An embedding application's existing global tracing subscriber and its filtering
+remain in control. Repeated CLI logging initialization continues without panic
+or an extra diagnostic. The existing `app::init_logging(&Cli)` helper is
+best-effort and retains its unit return type; it does not report every
+initialization failure or roll back a partially installed tracing/log bridge.
+The library's `app::run_cli` dispatcher does not initialize logging itself.
+
 ## Shorthand mode
 
 Passing a config path without a subcommand is equivalent to `renderflow build --config ...`.
