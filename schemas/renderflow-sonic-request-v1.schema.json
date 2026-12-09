@@ -91,11 +91,38 @@
               }
             ],
             "description": "Explicit retained Aniflow v2 48 kHz PCM16 loudness companion. Null or omission preserves prior normalization."
+          },
+          "native_signal_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "artifact_id",
+              "profile"
+            ],
+            "properties": {
+              "artifact_id": {
+                "const": "signal"
+              },
+              "profile": {
+                "const": "native-sample-statistics-v1"
+              }
+            },
+            "description": "Explicit native-v3 PCM16/24/finite float32 source-statistics projection; no LUFS/LRA/true-peak measurement. Mutually exclusive with v2 signal_context."
           }
         },
         "required": [
           "file",
           "evidence_files"
+        ],
+        "allOf": [
+          {
+            "not": {
+              "required": [
+                "signal_context",
+                "native_signal_context"
+              ]
+            }
+          }
         ]
       }
     },

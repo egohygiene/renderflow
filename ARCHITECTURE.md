@@ -3,12 +3,12 @@ schema: aether.architecture-document/v1
 id: renderflow-architecture
 title: Renderflow Architecture
 kind: architecture-document
-version: 0.1.7
+version: 0.1.8
 status: draft
 owners:
   - egohygiene
 created: 2026-08-19
-updated: 2026-11-13
+updated: 2026-12-09
 governed_by:
   - architecture-architecture
 depends_on:
@@ -227,3 +227,15 @@ This integration is source work awaiting compilation and qualification.
 Use the [live roadmap](https://github.com/egohygiene/renderflow/issues/367) for
 current ordering and issue-specific qualification gaps. Historical checkpoints
 in [ROADMAP.md](ROADMAP.md) retain their original dates and evidence limits.
+
+## Selected native signal evidence
+
+Sonic's explicit native-signal context projects retained Aniflow-v3 channel
+statistics through the existing evidence capture/DNA/readback owner, separately
+from the retained v2 meter profile. Exact original source/PCM/clock/precision
+and technical/provider identities are bound; no samples are recomputed or
+producer authenticated. Unsupported meters remain unavailable. Absent/v2
+requests preserve their old identities; only explicit native selection uses
+the new mapping/description revision. See
+[the Sonic guide](docs/user-guide/sonic-dna.md) and
+[proposed ADR-0005](docs/decisions/ADR-0005-native-signal-projection.md).

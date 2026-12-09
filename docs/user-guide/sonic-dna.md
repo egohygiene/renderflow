@@ -414,3 +414,62 @@ for that behavior, alongside the existing MIDI/stem options.
 The existing saved-bundle readback checks retained integrity and, when supplied,
 the current original recipe/evidence. It never reobserves a meter or authenticates
 the provider. See [scope, producer pin and qualification](../work/397/SELECTED-SIGNAL-20261208.md).
+
+## Explicit native-v3 channel statistics
+
+Select a separate `native_signal_context` on an analysis input:
+
+```json
+"native_signal_context": {
+  "artifact_id": "signal",
+  "profile": "native-sample-statistics-v1"
+}
+```
+
+The supplied evidence files still explicitly contain exact `signal`,
+`technical` and inspection `analysis` artifacts. This profile projects the
+retained public Aniflow contract pinned at
+[`fa1f39fb`](https://github.com/egohygiene/aniflow/commit/fa1f39fb355704687b68ffa2b83480458ddb9213).
+No sibling library, installed producer or release is needed to inspect supplied
+evidence; producing or qualifying that evidence remains its owner's work.
+
+V3 is an explicit alternative to v2 `signal_context`. Both keys together,
+present null/positional/unknown native contexts and mismatched profile names
+refuse. Omit the new key to preserve prior serialized recipes, normalizer/
+description identities and v2 behavior. Rust `AnalysisInput` literals now
+supply `native_signal_context: None` unless selected.
+
+The supported native profile is original WAV PCM16, packed PCM24 or finite
+IEEE float32, 8–192 kHz mono/stereo, at most ten minutes/256 MiB, with the
+existing declared FFmpeg/ffprobe 8.0.1 pair and exact native technical-v2
+decode contract. PCM32 and broader tool/channel/container profiles refuse.
+No sample conversion, normalization, resampling, decoder or analyzer is run.
+
+The projector joins actual source/PCM digests, rational clocks, original
+sample format, complete technical decode/source flags, inspection manifest,
+provider/configuration/lock/tool pins and fixed native method. Channel peak,
+RMS and crest values preserve original channel scope and amplitude ratio;
+finite float peaks above 1.0 and positive dBFS remain visible. Silent sample
+statistics retain `silent_input`; tiny finite amplitudes are not forced to
+the legacy meter floor. Sorted bounded source-relative silence/clipping
+ranges are validated and summarized as counts/channel frames, not expanded
+into a claimed authoritative timeline or a distortion diagnosis.
+
+Integrated loudness, LRA, true peak and short-term loudness retain the exact
+`unsupported_native_signal_profile` state. They never become zero or a
+meter/compliance/creative approval. Native descriptions identify the sample
+method and this lack of meters. Technical facts stay out of automatic
+creative prompt guidance. Complete facts remain in Sonic DNA even when the
+bounded description displays only part of them.
+
+New identities use `sonic-evidence-mappings/6` and description revision4
+only when the new context is selected. Retained readback remains source/
+byte-state inspection rather than reexecution or current meter truth.
+All numbers are **source-reported**: logarithm/shape/lineage checks do not
+recompute samples, authenticate a provider or establish measurement accuracy.
+
+Six additional generated-fixture controls are authored, including native
+formats/stereo/float headroom, silence/tiny floats, rebound false profiles,
+closed/exclusive selection, omission and stale retained readback.
+Compiler/tests/format/lint/schema engines and real producer/media/host checks
+remain **NOT RUN**. Broader #397 and final Flow #88 remain open.

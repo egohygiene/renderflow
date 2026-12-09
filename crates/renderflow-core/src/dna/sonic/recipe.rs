@@ -30,6 +30,15 @@ pub struct AnalysisInput {
     /// Explicit current v2 48 kHz PCM16 meter companion; absent preserves prior behavior.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signal_context: Option<SignalContext>,
+    /// Explicit native v3 source-sample statistics; mutually exclusive with v2 meters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_signal_context: Option<NativeSignalContext>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeSignalContext {
+    pub artifact_id: String,
+    pub profile: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -138,6 +147,27 @@ pub fn parse(bytes: &[u8]) -> Result<SonicRecipe> {
             }
         }
     }
+    // Native selection is additive and explicit. Reject even a present null or
+    // positional context; legacy inputs without this key retain their encoding.
+    let raw: Value = local::parse(bytes)?;
+    if recipe.analyses.iter().any(|a| a.native_signal_context.is_some()) {
+        ensure!(raw.is_object(), "sonic.native_signal.request_object");
+        let rows = raw["analyses"].as_array().context("sonic.native_signal.analysis_records")?;
+        for (index, analysis) in recipe.analyses.iter().enumerate() {
+            if analysis.native_signal_context.is_some() {
+                ensure!(rows[index].is_object(), "sonic.native_signal.analysis_object");
+            }
+        }
+    }
+    if let Some(rows) = raw.get("analyses").and_then(Value::as_array) {
+        for row in rows {
+            if let Some(context) = row.get("native_signal_context") {
+                ensure!(row.is_object() && context.is_object()
+                    && context["artifact_id"].is_string() && context["profile"].is_string()
+                    && row.get("signal_context").is_none(), "sonic.native_signal.context_object");
+            }
+        }
+    }
     ensure!(recipe.schema_version == SCHEMA, "sonic.schema");
     local::identifier(&recipe.id)?;
     validate_file(&recipe.audio)?;
@@ -209,6 +239,11 @@ pub fn parse(bytes: &[u8]) -> Result<SonicRecipe> {
                     && evidence.contains(context.artifact_id.as_str()),
                 "sonic.midi.selection"
             );
+        }
+        if let Some(context) = &analysis.native_signal_context {
+            ensure!(analysis.signal_context.is_none() && context.artifact_id == "signal"
+                && context.profile == "native-sample-statistics-v1" && evidence.contains("signal"),
+                "sonic.native_signal.selection");
         }
         if let Some(context)=&analysis.signal_context {
             ensure!(context.artifact_id=="signal" && evidence.contains("signal"),"sonic.signal.selection");

@@ -14,6 +14,7 @@ mod notes;
 mod stem;
 mod signal;
 pub(super) const SIGNAL_CONTRACT_PIN:&str=signal::CONTRACT_REVISION;
+pub(super) const NATIVE_SIGNAL_CONTRACT_PIN:&str=signal::NATIVE_CONTRACT_REVISION;
 
 pub const CONTRACT_PIN: &str = "8edb41e3a81ea0015e725144757f6efcb7d4fb0c";
 
@@ -146,6 +147,7 @@ pub(super) struct Projection {
     pub note_count: usize,
     pub stem_count: usize,
     pub signal_count:Option<usize>,
+    pub native_signal_count:Option<usize>,
     pub unprojected: Value,
 }
 
@@ -170,9 +172,17 @@ pub(super) fn project(
     payloads: &BTreeMap<&str, &[u8]>,
     selection: &super::recipe::AnalysisInput,
 ) -> Result<Projection> {
-    if selection.signal_context.is_some() {
+    if selection.signal_context.is_some() || selection.native_signal_context.is_some() {
         let shape:Value=local::parse(bytes)?;
         signal::manifest_shape(&shape)?;
+        if selection.native_signal_context.is_some() {
+            ensure!(shape["source"].get("stem").is_some(), "sonic.native_signal.source_stem_field");
+            for row in shape["observations"].as_array().context("sonic.native_signal.observations")? {
+                ensure!(row.is_object() && row["value"].is_object() && row["scope"].is_object()
+                    && row["provenance"].is_object() && row["provenance"]["confidence"].is_object(),
+                    "sonic.native_signal.observation_objects");
+            }
+        }
     }
     let value: Analysis = local::parse(bytes)?;
     ensure!(
@@ -530,8 +540,18 @@ pub(super) fn project(
         unprojected["scope"]=json!("Selected musical/MIDI/stem context and explicitly selected v2 global meter values/statuses only; other temporal/semantic/excerpt/signal payloads remain counts only.");
         Some(count)
     }else{None};
+    let native_signal_count = if let Some(context) = &selection.native_signal_context {
+        ensure!(selection.signal_context.is_none(), "sonic.native_signal.exclusive_selection");
+        let projected = signal::project_native(&value, context, payloads, &artifacts, &manifest_sha256, pcm, pcm_sha256)?;
+        let count = projected.facts.len();
+        ensure!(facts.len() + count <= 500, "sonic.facts.total_count");
+        facts.extend(projected.facts);
+        unprojected["selected_native_signal_omissions"] = projected.unprojected;
+        unprojected["scope"] = json!("Selected context and explicit native-v3 channel statistics/unavailable meter states only; other signal timelines and semantics remain unprojected.");
+        Some(count)
+    } else { None };
     Ok(Projection {
-        status: value.status,facts,scalar_count,timeline_count,note_count,stem_count,signal_count,unprojected,
+        status: value.status,facts,scalar_count,timeline_count,note_count,stem_count,signal_count,native_signal_count,unprojected,
     })
 }
 
