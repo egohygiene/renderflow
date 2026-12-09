@@ -34,3 +34,9 @@ Remaining #530 acceptance: real selected-host execution and fair semantic
 comparison, reviewed table/figure/reading-order loss, complete runtime/model
 license pins, memory/disk/offline/failure measurements and a reviewed adopt/adapt/
 defer/reject decision before defaults change. Broader #362/Flow #88 remains open.
+
+## Draft handoff — 2026-12-09
+
+Draft: https://github.com/egohygiene/renderflow/pull/539, stacked on
+https://github.com/egohygiene/renderflow/pull/538. Neither is merged or executed.
+Issue #530 retains its real native-comparison/adoption acceptance.

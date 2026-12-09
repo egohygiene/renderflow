@@ -9,7 +9,7 @@ owners: [egohygiene/renderflow]
 visibility: public
 approval: null
 issue: https://github.com/egohygiene/renderflow/issues/397
-pull_request: null
+pull_request: https://github.com/egohygiene/renderflow/pull/538
 implementation_status: in_progress
 evidence:
   - type: implementation
