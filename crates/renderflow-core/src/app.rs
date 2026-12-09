@@ -12,7 +12,13 @@ use crate::cli::{
 use crate::video::HandBrakeLimits;
 use crate::{commands, transforms};
 
-/// Initialize logging for a Renderflow CLI run.
+/// Attempt the existing stderr logging setup for a renderflow CLI run.
+///
+/// An embedding application may already own the global tracing subscriber.
+/// Registration refusal is deliberately non-fatal: keep that subscriber and
+/// continue without an extra diagnostic or a change to command-result output.
+/// This compatibility function retains its original unit return type. It does
+/// not promise rollback of partial tracing/log-bridge initialization.
 pub fn init_logging(cli: &Cli) {
     let log_level = if cli.debug {
         tracing::Level::TRACE
@@ -22,10 +28,10 @@ pub fn init_logging(cli: &Cli) {
         tracing::Level::INFO
     };
 
-    tracing_subscriber::fmt()
+    let _ = tracing_subscriber::fmt()
         .with_max_level(log_level)
         .with_writer(std::io::stderr)
-        .init();
+        .try_init();
 }
 
 /// Dispatch a parsed CLI command.
@@ -595,5 +601,159 @@ mod tests {
             debug: false,
         };
         assert!(run_cli(cli).is_ok());
+    }
+
+    // Global subscribers cannot be reset. Run the actual bootstrap in selected
+    // child test processes rather than changing the parent test runner's state.
+    fn logging_probe(name: &str) -> std::process::Output {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--ignored", "--nocapture", "--test-threads=1"])
+            .output()
+            .unwrap()
+    }
+
+    fn assert_logging_probe(
+        output: &std::process::Output,
+        debug_expected: bool,
+        trace_expected: bool,
+    ) {
+        assert!(
+            output.status.success(),
+            "isolated logging probe failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!stdout.contains("bootstrap-probe-"));
+        assert!(stderr.contains("bootstrap-probe-info"));
+        assert_eq!(stderr.contains("bootstrap-probe-debug"), debug_expected);
+        assert_eq!(stderr.contains("bootstrap-probe-trace"), trace_expected);
+    }
+
+    fn logging_cli(verbose: bool, debug: bool) -> Cli {
+        Cli {
+            command: Some(Commands::Version),
+            input: None,
+            verbose,
+            debug,
+        }
+    }
+
+    fn emit_logging_probe() {
+        tracing::info!("bootstrap-probe-info");
+        tracing::debug!("bootstrap-probe-debug");
+        tracing::trace!("bootstrap-probe-trace");
+    }
+
+    #[test]
+    fn fresh_logging_keeps_level_precedence_and_stderr_routing() {
+        for (name, debug, trace) in [
+            ("app::tests::logging_probe_default", false, false),
+            ("app::tests::logging_probe_verbose", true, false),
+            ("app::tests::logging_probe_debug", true, true),
+        ] {
+            assert_logging_probe(&logging_probe(name), debug, trace);
+        }
+    }
+
+    #[test]
+    fn repeated_logging_keeps_the_first_subscriber_without_panic() {
+        assert_logging_probe(
+            &logging_probe("app::tests::logging_probe_repeated"),
+            false,
+            false,
+        );
+    }
+
+    #[test]
+    fn logging_preserves_an_embedding_callers_subscriber_and_writer() {
+        let output = logging_probe("app::tests::logging_probe_embedding");
+        assert!(
+            output.status.success(),
+            "isolated embedding probe failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(!stdout.contains("bootstrap-probe-"));
+        assert!(stdout.contains("embedding-probe-completed"));
+        assert!(output.stderr.is_empty());
+    }
+
+    #[test]
+    #[ignore = "invoked only by the isolated logging control"]
+    fn logging_probe_default() {
+        super::init_logging(&logging_cli(false, false));
+        emit_logging_probe();
+    }
+
+    #[test]
+    #[ignore = "invoked only by the isolated logging control"]
+    fn logging_probe_verbose() {
+        super::init_logging(&logging_cli(true, false));
+        emit_logging_probe();
+    }
+
+    #[test]
+    #[ignore = "invoked only by the isolated logging control"]
+    fn logging_probe_debug() {
+        super::init_logging(&logging_cli(true, true));
+        emit_logging_probe();
+    }
+
+    #[test]
+    #[ignore = "invoked only by the isolated logging control"]
+    fn logging_probe_repeated() {
+        super::init_logging(&logging_cli(false, false));
+        super::init_logging(&logging_cli(false, false));
+        super::init_logging(&logging_cli(true, true));
+        emit_logging_probe();
+    }
+
+    #[test]
+    #[ignore = "invoked only by the isolated logging control"]
+    fn logging_probe_embedding() {
+        use std::io::Write;
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct CallerWriter(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for CallerWriter {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let bytes = Arc::new(Mutex::new(Vec::new()));
+        let writer = CallerWriter(Arc::clone(&bytes));
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .without_time()
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).unwrap();
+        super::init_logging(&logging_cli(false, false));
+        super::init_logging(&logging_cli(true, false));
+        super::init_logging(&logging_cli(true, true));
+        emit_logging_probe();
+
+        let retained = bytes.lock().unwrap();
+        let rendered = String::from_utf8_lossy(&retained);
+        for marker in [
+            "bootstrap-probe-info",
+            "bootstrap-probe-debug",
+            "bootstrap-probe-trace",
+        ] {
+            assert_eq!(rendered.matches(marker).count(), 1);
+        }
+        println!("embedding-probe-completed");
     }
 }
