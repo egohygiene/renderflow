@@ -37,6 +37,7 @@ pub fn init_logging(cli: &Cli) {
 /// Dispatch a parsed CLI command.
 pub fn run_cli(cli: Cli) -> Result<()> {
     match cli.command {
+        Some(Commands::Docling { command }) => commands::docling::run(command)?,
         Some(Commands::Diagnostics { command }) => commands::diagnostics::run(command)?,
         Some(Commands::ReleaseContract) => println!(
             "{}",

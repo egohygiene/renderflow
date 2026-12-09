@@ -239,3 +239,14 @@ requests preserve their old identities; only explicit native selection uses
 the new mapping/description revision. See
 [the Sonic guide](docs/user-guide/sonic-dna.md) and
 [proposed ADR-0005](docs/decisions/ADR-0005-native-signal-projection.md).
+
+## Optional synthetic Docling evaluation
+
+An explicit unqualified Docling experiment reuses the process service, native
+structural intake, CAS and new-directory publication. Closed requests select
+pre-provisioned entrypoint/lock/model pins; one original synthetic PDF and
+bounded page/region observations remain distinct from adopted conversion routes.
+No default provider, Flow publishing route or installer is activated. Offline,
+runtime and release qualification remains false; production adoption is deferred.
+See [the guide](docs/user-guide/docling-evaluation.md) and
+[proposed ADR-0006](docs/decisions/ADR-0006-docling-evaluation.md).

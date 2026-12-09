@@ -22,6 +22,7 @@ mod config;
 pub mod creative_doctor;
 pub mod detect;
 pub mod diagnostics;
+pub mod docling;
 pub mod dna;
 pub mod ebook;
 pub mod error;

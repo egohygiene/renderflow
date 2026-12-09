@@ -1,0 +1,20 @@
+{
+  "schema": "renderflow.docling-evaluation-request/v1",
+  "enabled": true,
+  "executable": "/absolute/selected/venv/bin/docling",
+  "executable_sha256": "__SHA256_OF_SELECTED_ENTRYPOINT__",
+  "runtime_lock": {
+    "path": "/absolute/selected/requirements.lock",
+    "sha256": "__SHA256_OF_SELECTED_NONSECRET_LOCK__"
+  },
+  "model_root": "/absolute/selected/model-artifacts",
+  "model_manifest": [
+    {
+      "path": "__RELATIVE_MODEL_FILE__",
+      "sha256": "__SHA256_OF_MODEL_FILE__",
+      "size_bytes": 1
+    }
+  ],
+  "timeout_seconds": 120,
+  "max_output_bytes": 8388608
+}

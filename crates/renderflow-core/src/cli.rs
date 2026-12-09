@@ -53,6 +53,11 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Optional synthetic-PDF Docling evaluation; never selects a default converter.
+    Docling {
+        #[command(subcommand)]
+        command: DoclingCommands,
+    },
     /// Bounded local SVG derivatives; source files are retained and never modified.
     #[command(subcommand_required=true, arg_required_else_help=true)]
     Svg {
@@ -2193,4 +2198,34 @@ pub struct SvgViewportArguments {
     /// Emit the frozen native plan without publishing files.
     #[arg(long)]
     pub dry_run: bool,
+}
+
+
+#[derive(Subcommand)]
+pub enum DoclingCommands {
+    /// Run the pinned, explicitly enabled synthetic fixture with pre-provisioned models.
+    Evaluate {
+        #[arg(long)]
+        request: String,
+        #[arg(long)]
+        output_dir: String,
+    },
+}
+
+#[cfg(test)]
+mod docling_cli_tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn optional_evaluation_requires_explicit_request_and_new_bundle_directory() {
+        let cli = Cli::try_parse_from(["renderflow", "docling", "evaluate",
+            "--request", "docling.json", "--output-dir", ".cache/docling/pilot-1"]).unwrap();
+        assert!(matches!(cli.command, Some(Commands::Docling {
+            command: DoclingCommands::Evaluate { request, output_dir },
+        }) if request == "docling.json" && output_dir == ".cache/docling/pilot-1"));
+        assert!(Cli::try_parse_from(["renderflow", "docling", "evaluate", "--request", "docling.json"]).is_err());
+        assert!(Cli::try_parse_from(["renderflow", "docling", "evaluate",
+            "--request", "docling.json", "--output-dir", "new", "--download"]).is_err());
+    }
 }
