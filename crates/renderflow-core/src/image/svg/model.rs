@@ -6,7 +6,7 @@ pub const SVG_POLICY_V1: &str = "renderflow.svg-build/v1";
 pub const SVG_PLAN_V1: &str = "renderflow.svg-plan/v1";
 pub const SVG_TOOL_ID: &str = "tool.renderflow-svg";
 pub const SVG_TRANSFORM_ID: &str = "native.svg";
-pub const SVG_PROVIDER: &str = "renderflow.svg-raster/v1;resvg=0.48.1;usvg=0.48.1;tiny-skia=0.12.0;png=0.18.1;rgba8;assumed-srgb;no-external-resources;outlined-text;compression=fast;filter=sub";
+pub const SVG_PROVIDER: &str = "renderflow.svg-raster/v2;resvg=0.48.1;usvg=0.48.1;tiny-skia=0.12.0;png=0.18.1;rgba8;assumed-srgb;no-external-resources;outlined-text;linear-object-bbox-pad;compression=fast;filter=sub";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "String")]

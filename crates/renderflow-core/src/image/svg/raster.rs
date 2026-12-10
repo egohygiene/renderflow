@@ -25,10 +25,11 @@ pub fn plan(bytes: &[u8], settings: &RasterSettings) -> Result<RasterGeometry> {
     let axes=geometry_axes(&root);
     validate_renderer_transforms(document.root_element(),[1.0,0.0,0.0,1.0,0.0,0.0],tiny_skia::Transform::default(),axes)?;
     for node in document.descendants().filter(roxmltree::Node::is_element) {
-        ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "linearGradient" | "radialGradient" | "stop")
+        ensure!(!matches!(node.tag_name().name(), "use" | "clipPath" | "radialGradient")
             && node.attribute("clip-path").is_none(),
-            "svg.raster.subset: use, clipping, gradients and inherited resources are not supported by the initial raster profile");
+            "svg.raster.subset: use, clipping, radial gradients and inherited resources are not supported by the initial raster profile");
     }
+    validate_linear_gradients(&document)?;
     validate_renderer_geometry(&document,&root)?;
     geometry(&root, settings)
 }
@@ -273,5 +274,32 @@ fn renderer_arithmetic_budget(values:&[f64],reference:f64)->Result<()> {
     ensure!(magnitude.is_finite() && reference.is_finite() && reference>0.0
         && 4.0*f64::from(f32::EPSILON)*magnitude<=reference*0.00001,
         "svg.raster.precision: coordinate magnitude relative to source extent exceeds the f32 arithmetic profile");
+    Ok(())
+}
+
+/// Finite SVG paint subset: self-contained object-bounding-box linear gradients.
+fn validate_linear_gradients(document:&roxmltree::Document<'_>)->Result<()> {
+    for node in document.descendants().filter(|n|n.is_element()&&n.tag_name().name()=="linearGradient") {
+        ensure!(node.attribute("href").is_none()
+            &&node.attribute(("http://www.w3.org/1999/xlink","href")).is_none()
+            &&node.attribute("gradientTransform").is_none()
+            &&node.attribute("gradientUnits").is_none_or(|v|v=="objectBoundingBox")
+            &&node.attribute("spreadMethod").is_none_or(|v|v=="pad"),
+            "svg.raster.gradient: only independent objectBoundingBox linear gradients with pad spreading are supported");
+        let coordinate=|name:&str,default:f64|->Result<f64> {
+            let Some(value)=node.attribute(name) else{return Ok(default);};
+            let number=if let Some(n)=value.strip_suffix('%') {n.parse::<f64>()?/100.0}else{value.parse::<f64>()?};
+            ensure!(number.is_finite()&&(0.0..=1.0).contains(&number)
+                &&(number==0.0||number as f32!=0.0),
+                "svg.raster.gradient: coordinates need a finite representable unit interval");
+            Ok(number)
+        };
+        let x1=coordinate("x1",0.0)?;let y1=coordinate("y1",0.0)?;
+        let x2=coordinate("x2",1.0)?;let y2=coordinate("y2",0.0)?;
+        ensure!((x1 as f32,y1 as f32)!=(x2 as f32,y2 as f32),
+            "svg.raster.gradient: gradient endpoints collapse in the renderer");
+        let stops=node.children().filter(|n|n.is_element()&&n.tag_name().name()=="stop").count();
+        ensure!((2..=256).contains(&stops),"svg.raster.gradient: use2..256 explicit stops");
+    }
     Ok(())
 }

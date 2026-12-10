@@ -3,7 +3,7 @@ schema: aether.architecture-document/v1
 id: renderflow-architecture
 title: Renderflow Architecture
 kind: architecture-document
-version: 0.1.9
+version: 0.1.10
 status: draft
 owners:
   - egohygiene
@@ -258,3 +258,10 @@ overlap observations from retained producer bytes. It reuses the existing partia
 projection, artifact identity and private evaluation publication boundary.
 These observations do not replace semantic review or select a production route.
 See [evaluation scope](docs/user-guide/docling-evaluation.md).
+
+## SVG-specific bounded linear paint
+
+The native SVG adapter's independent admission allows a finite static linear
+paint subset. It reuses the existing renderer and parsed-tree resource checker
+through an explicit SVG paint policy; composition retains its solid-only
+profile. Provider identity binds this implementation change. See [SVG scope](docs/svg.md).

@@ -384,3 +384,26 @@ fn implicit_view_box_mapping_refuses_large_origin_arithmetic_cancellation() {
         br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1"><rect width="1000" height="1" fill="#ff0000"/></svg>"##.as_slice(),
     ] { assert!(raster::plan(source,&settings(RasterFit::Contain,"transparent")).is_ok()); }
 }
+
+#[test]
+fn independent_linear_gradient_renders_distinct_source_bound_colors() {
+    let source=br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><defs><linearGradient id="paint"><stop offset="0" stop-color="#ff0000"/><stop offset="100%" stop-color="#0000ff"/></linearGradient></defs><rect width="40" height="20" fill="url(#paint)"/></svg>"##;
+    let selected=settings(RasterFit::Stretch,"transparent");
+    let png=render(source,&selected);
+    let (width,_,rgba)=pixels(&png);
+    let left=pixel(&rgba,width,1,10);let right=pixel(&rgba,width,18,10);
+    assert!(left[0]>left[2]&&right[2]>right[0]);
+    assert_eq!((left[3],right[3]),(255,255));
+    let doc=parse_document(source).unwrap();
+    assert!(inspect_document(&doc).is_ok());
+}
+#[test]
+fn unsupported_gradient_inheritance_units_and_collapsed_endpoints_refuse() {
+    for attributes in [
+        "gradientUnits='userSpaceOnUse'","gradientTransform='rotate(45)'",
+        "spreadMethod='repeat'","x1='1' x2='1'","x2='101%'","href='#other'",
+    ] {
+        let source=format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><defs><linearGradient id='paint' {attributes}><stop offset='0' stop-color='#ff0000'/><stop offset='1' stop-color='#0000ff'/></linearGradient></defs><rect width='40' height='20' fill='url(#paint)'/></svg>");
+        assert!(raster::plan(source.as_bytes(),&settings(RasterFit::Contain,"transparent")).is_err(),"{attributes}");
+    }
+}

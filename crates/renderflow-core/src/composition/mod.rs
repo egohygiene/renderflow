@@ -486,5 +486,5 @@ mod tests;
 
 /// Share conservative parsed-tree allocation checks; admission profiles remain independent.
 pub(crate) fn validate_svg_raster_tree(tree: &resvg::usvg::Tree, transform: resvg::tiny_skia::Transform, width: u32, height: u32) -> anyhow::Result<()> {
-    raster_tree::validate_transform(tree, transform, width, height)
+    raster_tree::validate_svg_transform(tree, transform, width, height)
 }
