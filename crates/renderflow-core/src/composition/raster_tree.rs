@@ -28,6 +28,14 @@ pub(crate) fn validate_tree(tree: &usvg::Tree, dpi: u32, width: u32, height: u32
 /// Reuse the same conservative surface budget with an explicitly selected transform.
 /// This does not broaden composition's source or paint profile.
 pub(crate) fn validate_transform(tree: &usvg::Tree, transform: tiny_skia::Transform, width: u32, height: u32) -> Result<()> {
+    validate_with_paints(tree,transform,width,height,false)
+}
+/// The SVG adapter admits its own finite linear-gradient syntax before this
+/// shared allocation/tree check. Composition keeps its solid-paint profile.
+pub(crate) fn validate_svg_transform(tree:&usvg::Tree,transform:tiny_skia::Transform,width:u32,height:u32)->Result<()> {
+    validate_with_paints(tree,transform,width,height,true)
+}
+fn validate_with_paints(tree:&usvg::Tree,transform:tiny_skia::Transform,width:u32,height:u32,linear_gradients:bool)->Result<()> {
     ensure!(
         width > 0 && height > 0 && width <= 8192
             && height <= 8192
@@ -44,6 +52,7 @@ pub(crate) fn validate_transform(tree: &usvg::Tree, transform: tiny_skia::Transf
         height_limit: height + 8,
         nodes: 0,
         segments: 0,
+        linear_gradients,
     };
     budget.children(
         tree.root(),
@@ -72,6 +81,7 @@ struct Budget {
     height_limit: u32,
     nodes: usize,
     segments: usize,
+    linear_gradients:bool,
 }
 
 impl Budget {
@@ -218,10 +228,22 @@ impl Budget {
         Ok(())
     }
 
+    fn paint(&self,paint:&usvg::Paint)->Result<()> {
+        match paint {
+            usvg::Paint::Color(_)=>Ok(()),
+            usvg::Paint::LinearGradient(gradient) if self.linear_gradients=>{
+                valid_transform(gradient.transform())?;
+                ensure!(gradient.stops().len()<=256
+                    &&[gradient.x1(),gradient.y1(),gradient.x2(),gradient.y2()].into_iter().all(f32::is_finite),
+                    "composition.raster.tree_unsupported: gradient exceeds bounded SVG paint profile");
+                Ok(())
+            }
+            _=>bail!("composition.raster.tree_unsupported: unsupported paint for this caller profile"),
+        }
+    }
     fn path(&mut self, path: &usvg::Path) -> Result<()> {
-        ensure!(path.fill().is_none_or(|fill| matches!(fill.paint(), usvg::Paint::Color(_)))
-            && path.stroke().is_none_or(|stroke| matches!(stroke.paint(), usvg::Paint::Color(_))),
-            "composition.raster.tree_unsupported: gradients and pattern paints are outside the bounded composition profile");
+        if let Some(fill)=path.fill(){self.paint(fill.paint())?;}
+        if let Some(stroke)=path.stroke(){self.paint(stroke.paint())?;}
         self.segments = self.segments.saturating_add(path.data().segments().count());
         ensure!(self.segments <= MAX_PATH_SEGMENTS,
             "composition.raster.tree_budget: parsed artwork and outlines exceed 524288 path segments including repetitions");
@@ -264,5 +286,13 @@ mod tests {
         assert!(f64::from(tiny.sx) * f64::from(tiny.sy) > 0.0);
         assert!(valid_transform(tiny).is_err());
         assert!(valid_transform(tiny_skia::Transform::from_scale(2.0, 2.0)).is_ok());
+    }
+
+    #[test]
+    fn svg_linear_paint_does_not_expand_compositions_solid_paint_profile() {
+        let bytes=br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><defs><linearGradient id="paint"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><rect width="40" height="20" fill="url(#paint)"/></svg>"##;
+        let tree=usvg::Tree::from_data(bytes,&usvg::Options::default()).unwrap();
+        assert!(validate_transform(&tree,tiny_skia::Transform::default(),40,20).is_err());
+        validate_svg_transform(&tree,tiny_skia::Transform::default(),40,20).unwrap();
     }
 }

@@ -1,6 +1,6 @@
 # Native SVG images
 
-The #531 candidate prepares bounded SVG-to-PNG rendering, including an explicit 1200×600 social-card preset. The selected Cloud environment failed startup: compilation, formatting, tests, visual checks and native execution are **NOT RUN**. These files describe authored source and proposed trial commands; released capability support remains unqualified.
+The #531 source candidate prepares bounded SVG-to-PNG rendering, including an explicit 1200×600 social-card preset. The selected Cloud environment failed startup: compilation, formatting, tests, visual checks and native execution are **NOT RUN**. These files describe authored source and proposed trial commands; released capability support remains unqualified.
 
 | Source | Selected operation | Artifact | Current evidence |
 | --- | --- | --- | --- |
@@ -61,3 +61,21 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 These checks remain unexecuted here. Native/visual/platform evidence is required before advertising qualified support. The independent implementation uses existing locked MIT/compatible dependencies; it does not copy or translate the archived AGPL scripts.
 
 Native svg-run.json binds the compact svg-plan.json bytes as execution_plan_digest; its standalone source_spec_digest has that same frozen-plan meaning. The canonical build receipt separately binds compact build-plan.json and the effective normalized renderflow/v2 specification. A failure after directory reservation may retain the new partial bundle without a completion receipt. The tool never reuses or automatically deletes it. Local path observations detect observed changes; they do not provide a filesystem sandbox against a hostile concurrent writer.
+
+## Bounded linear-gradient raster profile v2
+
+The SVG raster provider now admits independent `linearGradient` definitions
+with objectBoundingBox coordinates0..1 (or0..100%), pad spreading, and2..256
+explicit stops. Existing hex stop colors and opacity apply. Default endpoints
+remain(0,0)→(1,0); zero/collapsed endpoints, gradient inheritance, transforms,
+userSpaceOnUse, radial gradients and other unsupported paints refuse explicitly.
+
+The existing Resvg adapter and conservative parsed-tree allocation checks render
+these paints. Composition retains its separate solid-paint profile. Provider
+identity changes to`renderflow.svg-raster/v2` and records the bounded paint
+policy, so cached source profiles cannot silently substitute the implementation.
+
+Three additional native-color, unsupported-input and profile-isolation controls
+are authored, **NOT RUN**. This extends source support; real renderer/host/visual
+qualification remains part of the final sweep. The original SVG viewport
+rewriter remains independent and preserves admitted gradient XML bytes.
