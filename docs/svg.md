@@ -44,7 +44,7 @@ The initial canvas is bounded to 8192 per axis and 16777216 total pixels. DPI is
 
 Shared admission accepts bounded outlined geometry, supported transforms, title/description accessibility text and supported internal fragment references. It refuses DTD/entities, processing instructions, scripts, stylesheets, foreignObject, external images/resources, graphical text/fonts, masks and filters.
 
-The initial raster profile additionally refuses use/clipPath/gradient constructs until their provider behavior is qualified. The viewport follow-on can preserve a wider admitted inert vocabulary without raster expansion. Numeric, complexity and renderer-precision guards refuse source that the provider might silently drop or replace.
+The original raster v1 profile refused use/clipPath/gradient constructs. Raster v2 below adds a finite independent linear-gradient subset; use/clipPath and other unsupported paints retain explicit refusals. The viewport follow-on can preserve a wider admitted inert vocabulary without raster expansion. Numeric, complexity and renderer-precision guards refuse source that the provider might silently drop or replace.
 
 Rasterization changes the representation and can discard editable vector structure and SVG metadata. Receipts declare lossy output and review requirements. Transparent pixels, canonical syntax validation and successful source hashing do not establish visual quality, accessibility, creative approval or native release support.
 
