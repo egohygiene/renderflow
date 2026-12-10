@@ -6,6 +6,7 @@ pub mod bundle;
 pub mod composition;
 pub(crate) mod diagnostics;
 pub mod dna;
+pub mod docling;
 pub mod ebook;
 pub mod font;
 pub mod graph;

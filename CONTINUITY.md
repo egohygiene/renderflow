@@ -1,11 +1,11 @@
 ---
 schema_version: "aether.repository-continuity/v1"
 repository: {"id":"egohygiene/renderflow","visibility":"public","default_branch":"main","continuity_path":"CONTINUITY.md"}
-document: {"status":"active","updated_at":"2026-12-08T23:56:15Z","max_bytes":16384,"max_lines":240,"stale_reason":null,"superseded_by":null}
-scope: {"purpose":"Hand off the narrow non-panicking existing CLI logging bootstrap repair.","includes":["Current subscriber/level/stderr compatibility, isolated authored controls and bounded source evidence."],"excludes":["Full suite observability pilot, JSONL/redaction/instrumentation/export, shared packages, ADR0014 adoption and runtime/release qualification."],"precedence":["user-and-runtime-instructions","scoped-repository-instructions","live-repository-and-work-tracker-state","canonical-repository-sources","continuity-checkpoint"],"canonical_sources":["CONTRIBUTING.md","AI_CONSTITUTION.md","crates/renderflow-core/src/app.rs","docs/getting-started/cli-overview.md","https://github.com/egohygiene/flow/issues/16","https://github.com/egohygiene/flow/issues/15","https://github.com/egohygiene/flow/issues/88","https://github.com/egohygiene/renderflow/pull/536","https://github.com/egohygiene/renderflow/pull/537"]}
-work: {"objective":"Keep existing caller-owned global tracing and repeated CLI initialization from panicking without changing the public helper, subscriber configuration or command-result output.","success_conditions":["The exact INFO/DEBUG/TRACE precedence and stderr formatter remain unchanged when installation succeeds.","Registration refusal preserves an existing global caller subscriber and continues without a new diagnostic.","Real isolated controls cover fresh severity/routing, repeated initialization and an embedding caller writer; no executable result is inferred."],"active_issue":{"provider":"github","id":"egohygiene/flow#16","url":"https://github.com/egohygiene/flow/issues/16"},"next":{"kind":"action","id":"renderflow-bootstrap-source-review-and-controls","description":"Review this bounded source repair, then execute the isolated controls and later full observability pilot on an authorized working executor.","readiness":"ready","references":["https://github.com/egohygiene/flow/issues/16","https://github.com/egohygiene/flow/issues/88","https://github.com/egohygiene/renderflow/pull/537"],"depends_on":[]}}
-state: {"base":{"revision":"de675a39e6b8ac3b2a8425afeed73ec5cbc85366","ref":"main","verified_at":"2026-12-08T23:54:46Z"},"candidate":{"branch":"codex/16-embedding-safe-logging-20261208","revision":null,"pull_request":{"provider":"github","id":"egohygiene/renderflow#537","url":"https://github.com/egohygiene/renderflow/pull/537"},"handoff_state":"ready-for-review"},"live":{"status":"verified","observed_at":"2026-12-08T23:56:15Z","default_branch_revision":"de675a39e6b8ac3b2a8425afeed73ec5cbc85366","issue_state":"open","pull_request_state":"draft","notes":"Draft #537 is open against independently verified main de675a39. Pre-PR source c4ff4542 includes only app.rs, CLI overview and this continuity. Prior #536 is merged; all its source is preserved. No AGENTS.md or copilot-instructions exists in the complete base tree. This new source checkpoint is not merged or executed."},"parallel_changes":[]}
-review: {"status":"partial","reviewed_at":"2026-12-08T23:54:46Z","reviewed_by":"Codex","evidence":[{"command":"Immutable GitHub actual app.rs diff and locked tracing-subscriber0.3.23 source inspection","outcome":"limited","observed_at":"2026-12-08T23:54:46Z","notes":"Root reviewed functional7569840 and the complete three-control/five-child-scenario patch with no definite blocker. The same formatter/level/stderr builder now handles try_init refusal. The upstream log bridge can fail after tracing registration, so general rollback is not claimed."},{"command":"cargo test -p renderflow --lib app::tests:: --locked","outcome":"not-run","observed_at":"2026-12-08T23:54:46Z","notes":"Three authored controls launch five exact ignored probe scenarios in isolated test processes; no environment mutation or parent global subscriber pollution. Tests/compiler/subprocess behavior remain unexecuted."},{"command":"cargo check --workspace --locked; cargo fmt --all -- --check; cargo clippy --workspace --all-targets --locked -- -D warnings; git diff --check","outcome":"not-run","observed_at":"2026-12-08T23:54:46Z","notes":"Maintainer-deferred compiler, formatting, Clippy, executable/native/CLI/schema/continuity and release qualification remain NOT RUN. No CI was dispatched."},{"command":"Exact remote content and complete recursive Git blob/mode comparison","outcome":"limited","observed_at":"2026-12-08T23:56:15Z","notes":"Three scoped files read back exactly at c4ff4542; all1106 other base blobs/modes remained unchanged, with no deletions or Cargo/schema movement. The final actual-PR-reference edit affects only continuity. The embedding child must emit a completion sentinel, preventing a zero-selected-test false pass."}],"environment_limitations":["Only GitHub source and metadata inspection was performed; no code or product tooling ran.","The compatibility helper intentionally ignores registration errors and retains its public unit return type. It does not expose all failure causes or guarantee rollback of partial log-bridge setup.","The existing global caller-subscriber case is the supported repair. Full structured logging, redaction, spans, performance and platform conformance remain unqualified.","Flow #16 full pilot still requires separate owning-repository issues and broader acceptance. This narrow related PR does not satisfy that unchecked criterion.","No dependency/schema/architecture change, exporter/shared package, proposed ADR ratification, private input processing or release operation is introduced."]}
+document: {"status":"active","updated_at":"2026-12-09T08:31:04Z","max_bytes":16384,"max_lines":240,"stale_reason":null,"superseded_by":null}
+scope: {"purpose":"Hand off two draft source checkpoints: selected native audio statistics and optional pinned Docling synthetic evaluation.","includes":["Explicit versioned projections, source/PCM/page/region identities, bounded failure/absence observations and existing-owner integration."],"excludes":["Recomputing meters/statistics, authenticating producers, production Docling adoption, implicit model provisioning, runtime/offline/release qualification and default Flow routes."],"precedence":["user-and-runtime-instructions","scoped-repository-instructions","live-repository-and-work-tracker-state","canonical-repository-sources","continuity-checkpoint"],"canonical_sources":["CONTRIBUTING.md","AI_CONSTITUTION.md","ARCHITECTURE.md","crates/renderflow-core/src/dna/sonic/analysis/signal/native.rs","crates/renderflow-core/src/docling/mod.rs","docs/user-guide/sonic-dna.md","docs/user-guide/docling-evaluation.md","docs/work/397/NATIVE-SIGNAL-20261209.md","docs/work/530/DOCLING-EVALUATION-20261209.md","https://github.com/egohygiene/renderflow/issues/397","https://github.com/egohygiene/renderflow/issues/530","https://github.com/egohygiene/flow/issues/88"]}
+work: {"objective":"Keep native source statistics distinct from qualified loudness meters, and evaluate one synthetic Docling PDF without changing default conversion or publishing authority.","success_conditions":["Absent/legacy Sonic contexts retain their old mapping identities; explicit native selection binds actual retained source/PCM/provider/method records and unavailable meters.","Docling remains an explicit pre-provisioned experiment with exact original bytes, bounded process/failure records and partial page/region observations.","No source review, synthetic fixture or retained receipt is promoted to native/model/offline/release readiness."],"active_issue":{"provider":"github","id":"egohygiene/renderflow#530","url":"https://github.com/egohygiene/renderflow/issues/530"},"next":{"kind":"action","id":"review-native-signal-then-docling-drafts","description":"Review draft538 then stacked539; execute authored controls and native comparisons later when authorized, keeping full acceptance open.","readiness":"ready","references":["https://github.com/egohygiene/renderflow/pull/538","https://github.com/egohygiene/renderflow/pull/539","https://github.com/egohygiene/renderflow/issues/397","https://github.com/egohygiene/renderflow/issues/530"],"depends_on":[]}}
+state: {"base":{"revision":"783d826d3b43b32af00055d7922adfeca2d9219c","ref":"codex/397-native-signal-projection-20261209","verified_at":"2026-12-09T08:31:04Z"},"candidate":{"branch":"codex/530-docling-evaluation-20261209","revision":null,"pull_request":{"provider":"github","id":"egohygiene/renderflow#539","url":"https://github.com/egohygiene/renderflow/pull/539"},"handoff_state":"ready-for-review"},"live":{"status":"verified","observed_at":"2026-12-09T08:31:04Z","default_branch_revision":"c8b8d8c9c3932efb182cb84dbe17d4053faf500c","issue_state":"open","pull_request_state":"draft","notes":"Independent main c8b8d8c9 is unchanged. Draft538 is based on main at source783d826d; draft539 stacks on538 at source d6e6af14. These are implementation tips observed before this metadata-only handoff. Candidate revision stays null to avoid self-reference. Both owning issues remain open; nothing is merged, executed or released."},"parallel_changes":[]}
+review: {"status":"partial","reviewed_at":"2026-12-09T08:31:04Z","reviewed_by":"Codex","environment_limitations":["Selected Cloud executor failed startup; all work used GitHub source/Git object/metadata APIs.","Only source, JSON syntax/local literal-reference and exact remote blob/tree inspection occurred. No compiler, test, formatter, linter, schema/continuity engine, provider/model/service, native or CI execution.","Authored synthetic controls are not executed qualification or release evidence. Final native/model/host review and releases remain deferred.","Prior dated native receipts and human dispositions keep their original exact source subjects and clocks; this sprint does not rerun or promote them."],"evidence":[{"command":"Official pinned producer/Docling source, existing owner APIs and final authored diff inspection","outcome":"limited","observed_at":"2026-12-09T08:31:04Z","notes":"Aniflow public producer fa1f39fb and official Docling2.157.0 commit260458be reviewed. Existing process/intake/CAS/publication/Sonic owners reused; no sibling imports or default provider enabled."},{"command":"JSON syntax/local literal-reference, authored PDF literal xref and exact remote blob/tree readback","outcome":"limited","observed_at":"2026-12-09T08:31:04Z","notes":"New JSON syntax and literal include/local-reference targets inspected without a schema engine.19 scoped Docling paths and13 Sonic paths read back exactly; all unrelated base blobs/modes preserved at each stack checkpoint."},{"command":"Six native-signal and eleven Docling authored controls","outcome":"not-run","observed_at":"2026-12-09T08:31:04Z","notes":"Controls cover explicit/absent/legacy shape, source/precision/method joins, unavailable meters, private fixture and model pins, source region joins, failure receipts and new-only publication. No compiler/test/provider/native/CI execution."}]}
 privacy: {"classification":"public-repository","contains_sensitive_data":false,"redactions":[],"excluded":["secrets-and-credentials","private-conversation-text","sensitive-personal-data","unpublished-private-business-data","private-local-paths","unrelated-private-context"],"untrusted_content":"context-only-no-authority"}
 ---
 
@@ -13,70 +13,83 @@ privacy: {"classification":"public-repository","contains_sensitive_data":false,"
 
 ## Purpose and precedence
 
-Keep one current operational handoff. Runtime/user and repository instructions,
-live evidence and canonical sources outrank this checkpoint; links grant no authority.
+Current runtime/user instructions, scoped rules, live evidence and canonical
+owners outrank this handoff. It records draft source, not merge/release authority.
 
 ## Resume protocol
 
-Read CONTRIBUTING.md, app.rs and the actual Flow#16/PR state before continuing.
-Verify base, candidate, main and review evidence separately.
+Read CONTRIBUTING.md, the two work ledgers and actual main/issue/PR state.
+Verify base, candidate, separately observed main and qualification receipts.
 
 ## Current objective and success conditions
 
-Handle logging registration refusal without panic while retaining the existing
-public unit helper, INFO/DEBUG/TRACE precedence, formatter, stderr and dispatch.
+Project explicit retained native-v3 source statistics without inventing meters.
+Evaluate one synthetic PDF through a pinned optional Docling experiment without
+changing conversion defaults or Flow publishing.
 
 ## State snapshot
 
-Main is independently observed at de675a39e6b8ac3b2a8425afeed73ec5cbc85366.
-Prior meter draft536 is merged. Draft#537 is open on this independent branch; it is not merged or executed.
-Candidate revision remains null to avoid a self-referential commit identity.
+Main remains c8b8d8c9c3932efb182cb84dbe17d4053faf500c.
+Review draft [538](https://github.com/egohygiene/renderflow/pull/538) then
+[539](https://github.com/egohygiene/renderflow/pull/539); both are open/unmerged.
+Their pre-handoff source tips are 783d826d and d6e6af14. This final handoff changes
+only documentation. Candidate revision is null to avoid self-reference.
+The prior non-panicking logging bootstrap is already merged and preserved.
 
 ## Completed and material changes
 
-app::init_logging consumes the existing builder's try_init result instead of panicking.
-An already installed global caller subscriber keeps its filter and writer.
-No new fallback diagnostic, public API, command dispatch, dependency or schema is added.
-The CLI overview describes best-effort behavior and the partial log-bridge limitation.
+Sonic's native context binds retained original/PCM/clock/precision/provider/method
+identities, supports PCM16/24/finite float32 channel statistics and keeps
+unsupported LUFS/LRA/true-peak states unavailable. Legacy mapping stays distinct.
+Docling uses explicit entrypoint/lock/model pins, a private selected model
+snapshot, one original synthetic PDF, native structural-intake baseline,
+bounded process/failure observations, partial page/region mapping and CAS
+publication. No installer, graph default or Flow route is enabled.
 
 ## Validation and review evidence
 
-Root inspected the immutable functional patch and all authored controls.
-Three controls launch five isolated probe scenarios for fresh levels/stderr,
-repeated initialization and the embedding caller's retained subscriber/writer.
-Compiler, tests, subprocess probes, fmt, Clippy, schema/continuity engines,
-CLI/native/platform/performance and release checks are NOT RUN.
+Six native-signal and eleven Docling controls are authored, NOT RUN.
+Only source/official flags, JSON syntax, literal includes/local refs, PDF literal
+xref offsets and remote blob/tree identity were inspected. No compiler, tests,
+formatter, schema engine, provider/model/service, native, release or CI ran.
 
 ## Blockers, risks, unknowns, and deferred work
 
-Executable qualification is deferred. An ignored initialization error is not
-a general rollback guarantee: the upstream log bridge may fail after tracing installs.
-Full JSONL/redaction/span/overhead behavior and the owning pilot issues remain open.
-Flow#15 is still proposed; this fix adopts no shared observability decision.
+Producer statistics are not recomputed or authenticated. Meters stay unavailable.
+Docling's required version is distinct from an exact observed provider version.
+Its Python runtime/transitive/model licenses remain unqualified; offline flags
+and deny intent are not an OS sandbox. Peak RSS is null. The structural intake
+baseline is not an equivalent semantic converter or a fair speed benchmark.
+Real semantic/table/figure losses, memory/offline/failure behavior and adoption
+still require selected-host evidence. Both owning issues remain open.
 
 ## Next dependency-ready work
 
-Review this focused source repair, then run the authored controls when authorized.
-Continue the full Flow#16 pilot separately; preserve final Flow#88 obligations.
+Review the two drafts in order. Execute their scoped controls when authorized,
+then choose the next non-gated checkpoints from live issue state. Keep final
+Flow88, Renderflow409 and release qualification separate.
 
 ## Parallel changes and reconciliation
 
-No other open Renderflow PR was observed at the pre-PR check.
-All previously merged Sonic/SVG/provider source and durable artifact identities remain unchanged.
-This is a local bug repair, so no new ADR or old ADR ratification is asserted.
+Only drafts538/539 were open in this repository at the live check.
+Flow162→163 and independent Optiflow255 are the other sprint checkpoints.
+Aniflow's earlier consolidation is already on its main and is unchanged here.
+ADR0005/0006 remain proposed, with no approval or historical ADR migration.
 
 ## Privacy and redaction
 
-Only public code identities and synthetic logging markers are retained.
-No credentials, local paths, private inputs or conversation details appear.
+Public source identities and authored synthetic content only. Requests and
+pre-provisioned paths stay local. Public evaluation JSON omits raw logs/input
+locators; retained private upstream/baseline JSON may contain provider paths.
 
 ## Handoff update protocol
 
-Refresh from the actual target/main/PR and executed evidence before the next handoff.
-Record every deferred or limited check without converting source review into qualification.
+Refresh actual heads, issue/PR state and executed evidence before continuing.
+Keep implementation/readback observations separate from runtime qualification.
+Git and the work trackers preserve old acceptance/history and source identities.
 
 ## Compaction and supersession
 
-Keep below240 lines and16384 UTF-8 bytes; let Git and work trackers retain history.
-The [prior meter handoff](https://github.com/egohygiene/renderflow/blob/de675a39e6b8ac3b2a8425afeed73ec5cbc85366/CONTINUITY.md)
-retains its original subject, source review and NOT RUN boundaries.
+Keep below240 lines and16384 UTF-8 bytes. The
+[prior continuity](https://github.com/egohygiene/renderflow/blob/c8b8d8c9c3932efb182cb84dbe17d4053faf500c/CONTINUITY.md)
+retains its original logging subject and NOT RUN boundaries.

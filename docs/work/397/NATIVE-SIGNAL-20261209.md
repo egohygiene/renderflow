@@ -14,3 +14,9 @@ Static source/reference/blob/tree review is limited evidence; all compiler,
 tests/format/Clippy/schema/native/media/producer/host execution remains NOT RUN.
 No new decoder, analyzer, model/service, sibling dependency or approval.
 ADR-0005 stays proposed/null; #397 and final Flow #88 stay open.
+
+## Draft handoff — 2026-12-09
+
+Draft: https://github.com/egohygiene/renderflow/pull/538. Review before the
+separate Docling checkpoint https://github.com/egohygiene/renderflow/pull/539.
+Both are unmerged and owning issues remain open; authored controls are NOT RUN.

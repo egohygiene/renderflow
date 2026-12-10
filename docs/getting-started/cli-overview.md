@@ -63,3 +63,11 @@ missing.
 - `graph stats` prints metadata such as nodes, edges, depth, waves, and estimated cost/quality
 
 Continue with the [CLI reference](../cli-reference/index.md) for flags and examples.
+
+## Optional document experiment
+
+`renderflow docling evaluate --request FILE --output-dir NEW_DIRECTORY` runs an
+explicitly enabled, unqualified synthetic-PDF experiment with pre-provisioned
+Docling and model pins. It installs nothing and does not alter build defaults.
+See [the evaluation guide](../user-guide/docling-evaluation.md) for its request,
+bounds, evidence and deferred native qualification.
