@@ -13,12 +13,14 @@ use crate::process::{ProcessCancellationToken, ProcessEnvironment, ProcessExecut
 use crate::publication::local::{self, FileSubject};
 
 mod projection;
+mod comparison;
+pub use comparison::{compare_document,FixtureComparison,RegionComparison};
 pub use projection::{DocumentObservation, Region};
 #[cfg(test)]
 mod tests;
 
 pub const REQUEST_SCHEMA: &str = "renderflow.docling-evaluation-request/v1";
-pub const REPORT_SCHEMA: &str = "renderflow.docling-evaluation/v1";
+pub const REPORT_SCHEMA: &str = "renderflow.docling-evaluation/v2";
 pub const DOCLING_VERSION: &str = "2.157.0";
 pub const UPSTREAM_REVISION: &str = "260458bef5e3c2ac86f5f960e220d7a27b8baea5";
 pub const FIXTURE: &[u8] = include_bytes!("../../data/docling/pilot.pdf");
@@ -130,6 +132,8 @@ pub struct EvaluationReport {
     pub baseline: BaselineObservation,
     pub document: Option<Artifact>,
     pub observation: Option<DocumentObservation>,
+    #[serde(default)]
+    pub fixture_comparison:Option<FixtureComparison>,
     pub processes: Vec<ProcessObservation>,
     pub status: String,
     pub adoption_decision: String,
@@ -202,6 +206,7 @@ pub fn evaluate(
         },
         document: None,
         observation: None,
+        fixture_comparison:None,
         processes: vec![],
         status: "provider_unavailable".into(),
         adoption_decision: "defer".into(),
@@ -241,6 +246,7 @@ pub fn evaluate(
                                 // Keep bounded producer output even if semantic projection refuses it.
                                 report.document = Some(artifact(&store, &bytes, "json", "application/json", Some(&report.source))?);
                                 if let Ok(projected) = projection::project(&bytes) {
+                                    report.fixture_comparison=Some(compare_document(&bytes)?);
                                     report.observation = Some(projected);
                                     report.status = "observed_unqualified".into();
                                 }

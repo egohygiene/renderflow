@@ -201,3 +201,33 @@ fn synthetic_projection_bundle_binds_original_and_all_published_member_bytes() {
         assert_eq!(local::sha256(&bytes), file.sha256);
     }
 }
+
+#[test]
+fn fixture_comparison_normalizes_both_coordinate_origins_without_quality_claims() {
+    let mut source=document();
+    source["tables"][0]["prov"][0]["bbox"]=json!({"l":72,"b":540,"r":312,"t":648,"coord_origin":"BOTTOMLEFT"});
+    source["pictures"][0]["prov"][0]["bbox"]=json!({"l":120,"t":312,"r":280,"b":422,"coord_origin":"TOPLEFT"});
+    let bytes=serde_json::to_vec(&source).unwrap();
+    let result=compare_document(&bytes).unwrap();
+    assert_eq!(result.document_sha256,local::sha256(&bytes));
+    assert_eq!(result.source_sha256,local::sha256(FIXTURE));
+    assert_eq!(result.regions.len(),2);
+    assert!(result.regions.iter().all(|r|r.intersection_over_union==1.0));
+    assert!(result.review_required&&result.semantic_quality.starts_with("unmeasured"));
+    assert!(result.adoption_authority.starts_with("none"));
+    source["pictures"][0]["prov"][0]["bbox"]=json!({"l":1,"t":1,"r":2,"b":2,"coord_origin":"TOPLEFT"});
+    let shifted=compare_document(&serde_json::to_vec(&source).unwrap()).unwrap();
+    assert_eq!(shifted.regions[1].intersection_over_union,0.0);
+}
+#[test]
+fn comparison_keeps_missing_regions_visible() {
+    let mut source=document();
+    source["tables"][0]["prov"]=json!([]);
+    source["pictures"]=json!([]);
+    let result=compare_document(&serde_json::to_vec(&source).unwrap()).unwrap();
+    assert_eq!(result.table_items,1);
+    assert_eq!(result.picture_items,0);
+    assert_eq!(result.unlocalized_items,1);
+    assert!(result.regions.is_empty());
+    assert!(!result.expected_table_cell_texts_observed);
+}
