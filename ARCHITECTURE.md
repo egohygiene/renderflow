@@ -3,7 +3,7 @@ schema: aether.architecture-document/v1
 id: renderflow-architecture
 title: Renderflow Architecture
 kind: architecture-document
-version: 0.1.8
+version: 0.1.9
 status: draft
 owners:
   - egohygiene
@@ -250,3 +250,11 @@ No default provider, Flow publishing route or installer is activated. Offline,
 runtime and release qualification remains false; production adoption is deferred.
 See [the guide](docs/user-guide/docling-evaluation.md) and
 [proposed ADR-0006](docs/decisions/ADR-0006-docling-evaluation.md).
+
+## Docling fixture evidence comparison
+
+The optional evaluation owner can derive source-bound text-presence and region
+overlap observations from retained producer bytes. It reuses the existing partial
+projection, artifact identity and private evaluation publication boundary.
+These observations do not replace semantic review or select a production route.
+See [evaluation scope](docs/user-guide/docling-evaluation.md).

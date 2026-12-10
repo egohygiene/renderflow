@@ -142,3 +142,28 @@ review true structure/table/figure losses against a suitable semantic baseline,
 measure memory/resource/offline/failure behavior, qualify transitive runtime
 and weight licenses, then review the provider contract. #530, #362 and Flow #88
 retain those broader acceptance criteria.
+
+## Source fixture comparison in report v2
+
+Evaluation v2 includes a comparison bound to the exact original PDF and retained
+Docling JSON digests. The same public `docling::compare_document` SDK entry can
+project already retained bytes without invoking a provider. It reads those bytes
+itself and preserves the existing bounded projection refusals.
+
+For every localized table/picture prediction, the report retains its pointer,
+provenance index, normalized PDF [left,bottom,right,top] box, independently
+authored source box, and intersection-over-union. TOPLEFT coordinates are
+converted using the declared612×792point source page. Multiple predictions and
+missing localization remain visible; there is no best-match selection that
+hides extra detections. Expected heading/table-cell text presence is separate.
+
+An overlap of1 describes box agreement with this one authored fixture. It does
+not establish table grid/order, image pixels, reading order, model usefulness or
+general semantic accuracy. There is no acceptance threshold or adoption verdict.
+Native intake remains a structural baseline without equivalent semantic output.
+Peak RSS, installed dependency/model-license review, actual timing and real
+Docling/native/offline qualification remain pending.
+
+Two additional fixture-comparison controls are authored, **NOT RUN**. Current
+evaluation output uses [v2](../../schemas/renderflow-docling-evaluation-v2.schema.json);
+the original v1 schema remains unchanged.
