@@ -279,6 +279,10 @@ fn renderer_arithmetic_budget(values:&[f64],reference:f64)->Result<()> {
 
 /// Finite SVG paint subset: self-contained object-bounding-box linear gradients.
 fn validate_linear_gradients(document:&roxmltree::Document<'_>)->Result<()> {
+    for stop in document.descendants().filter(|n|n.is_element()&&n.tag_name().name()=="stop") {
+        ensure!(stop.parent_element().is_some_and(|p|p.tag_name().name()=="linearGradient"),
+            "svg.raster.gradient: stops must belong to an admitted linear gradient");
+    }
     for node in document.descendants().filter(|n|n.is_element()&&n.tag_name().name()=="linearGradient") {
         ensure!(node.attribute("href").is_none()
             &&node.attribute(("http://www.w3.org/1999/xlink","href")).is_none()
