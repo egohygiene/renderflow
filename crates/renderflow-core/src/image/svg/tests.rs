@@ -407,3 +407,9 @@ fn unsupported_gradient_inheritance_units_and_collapsed_endpoints_refuse() {
         assert!(raster::plan(source.as_bytes(),&settings(RasterFit::Contain,"transparent")).is_err(),"{attributes}");
     }
 }
+
+#[test]
+fn orphan_gradient_stops_do_not_silently_disappear_from_raster_admission() {
+    let source=br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><stop offset="0" stop-color="#ff0000"/><rect width="40" height="20" fill="#0000ff"/></svg>"##;
+    assert!(raster::plan(source,&settings(RasterFit::Contain,"transparent")).is_err());
+}
