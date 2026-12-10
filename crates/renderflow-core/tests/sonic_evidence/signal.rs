@@ -161,3 +161,191 @@ fn retained_readback_checks_current_source_evidence_without_reobserving_meters()
     assert_eq!(sonic::readback::inspect(&query,token()).unwrap().source_state,"unavailable_or_changed");
     assert_eq!(saved,fs::read(output.join("sonic-dna.json")).unwrap());
 }
+
+fn native_case(root: &Path, format: &str, values: &[f32]) -> Case {
+    use renderflow::dna::sonic::NativeSignalContext;
+    let mut c = Case::new(root, 48_000, false);
+    let (tag, bits, codec, sample_format, scale) = match format {
+        "pcm16" => (1u16,16u16,"pcm_s16le","s16",32768.0),
+        "pcm24" => (1u16,24u16,"pcm_s24le","s32",8388608.0),
+        _ => (3u16,32u16,"pcm_f32le","flt",1.0),
+    };
+    let channels = values.len() as u16;
+    let mut payload = Vec::new();
+    for _ in 0..48_000 {
+        for &value in values {
+            match format {
+                "pcm16" => payload.extend(((f64::from(value)*scale) as i16).to_le_bytes()),
+                "pcm24" => payload.extend_from_slice(&((f64::from(value)*scale) as i32).to_le_bytes()[..3]),
+                _ => payload.extend(value.to_le_bytes()),
+            }
+        }
+    }
+    let size = payload.len() as u32;
+    let block = channels*(bits/8);
+    let mut wave = b"RIFF".to_vec();
+    wave.extend((36+size).to_le_bytes()); wave.extend(b"WAVEfmt ");
+    wave.extend(16u32.to_le_bytes()); wave.extend(tag.to_le_bytes()); wave.extend(channels.to_le_bytes());
+    wave.extend(48_000u32.to_le_bytes()); wave.extend((48_000*u32::from(block)).to_le_bytes());
+    wave.extend(block.to_le_bytes()); wave.extend(bits.to_le_bytes());
+    wave.extend(b"data"); wave.extend(size.to_le_bytes()); wave.extend_from_slice(&payload);
+    fs::write(root.join("source.wav"), &wave).unwrap();
+    c.recipe.audio.sha256 = hash(&wave);
+    let mut source = c.signal["source"].clone();
+    source["artifact"]["sha256"] = json!(hash(&wave));
+    source["artifact"]["byte_size"] = json!(wave.len());
+    source["channels"] = json!(channels);
+    for target in [&mut c.signal, &mut c.upstream, &mut c.outer] {
+        target["source"] = source.clone();
+    }
+    c.technical["source"] = source["artifact"].clone();
+    c.technical["codec"] = json!(codec); c.technical["sample_format"] = json!(sample_format);
+    c.technical["channels"] = json!(channels);
+    c.technical["pcm_bitrate_bits_per_second"] = json!(48_000*u64::from(channels)*u64::from(bits));
+    c.technical["pcm_sha256"] = json!(hash(&payload)); c.technical["decoded_pcm_sha256"] = json!(hash(&payload));
+    for argument in c.technical["commands"][1]["arguments"].as_array_mut().unwrap() {
+        if argument.as_str() == Some("pcm_s16le") { *argument = json!(codec); }
+    }
+    for target in [&mut c.upstream, &mut c.outer] {
+        target["observations"][1]["value"]["value"] = json!(channels);
+    }
+    c.signal["schema"] = json!("aniflow.audio-signal-measurements/v3");
+    c.signal["source_format"] = json!(format);
+    c.signal["provider"]["version"] = json!("3.0.0");
+    c.outer["providers"][1]["provider"]["version"] = json!("3.0.0");
+    c.signal["settings"] = json!({"schema":"aniflow.audio-signal.configuration/v2",
+        "silence_threshold_ratio":0.0009765625,"minimum_silence_milliseconds":100,"clipping_threshold_ratio":1.0});
+    c.signal["method"] = json!({"algorithm":"aniflow.native-sample-statistics/v1",
+        "full_scale_reference":scale,"accumulation":"compensated_f64_sum_of_squares"});
+    c.signal["commands"] = json!([]);
+    for key in ["lra_threshold_lufs","lra_qualifying_windows","short_term"] {
+        c.signal.as_object_mut().unwrap().remove(key);
+    }
+    c.signal["channels"] = json!(values.iter().enumerate().map(|(index,value)| {
+        let ratio = f64::from(value.abs());
+        let measurement = |unit: &str, v: Value| json!({"unit":unit,"scope":{"channels":[index],"stem_id":null},"value":v});
+        let scalar = if ratio == 0.0 {unavailable("silent_input")}else{measured(20.0*ratio.log10())};
+        json!({"channel":index,"sample_peak_ratio":ratio,"rms_ratio":ratio,
+            "sample_peak":measurement("decibels_full_scale",scalar.clone()),
+            "rms":measurement("decibels_full_scale",scalar),
+            "crest_factor":measurement("decibels",if ratio==0.0 {unavailable("silent_input")}else{measured(0.0)})})
+    }).collect::<Vec<_>>());
+    for (key,unit) in [("integrated_loudness","loudness_units_full_scale"),("loudness_range","loudness_units"),("true_peak","decibels_true_peak")] {
+        c.signal[key] = json!({"unit":unit,"scope":{"channels":(0..channels).collect::<Vec<_>>(),"stem_id":null},
+            "value":unavailable("unsupported_native_signal_profile")});
+    }
+    c.signal["short_term_status"] = unavailable("unsupported_native_signal_profile");
+    c.signal["silence_regions"] = json!([]);
+    c.signal["clipping_regions"] = json!(values.iter().enumerate().filter(|(_,v)|v.abs()>=1.0)
+        .map(|(i,_)|json!({"channel":i,"range":{"start":0,"end":48000}})).collect::<Vec<_>>());
+    c.recipe.analyses[0].signal_context = None;
+    c.recipe.analyses[0].native_signal_context = Some(NativeSignalContext {
+        artifact_id:"signal".into(), profile:"native-sample-statistics-v1".into(),
+    });
+    c.save(root);
+    c
+}
+#[test]
+fn selected_native_formats_project_channel_statistics_without_inventing_meters() {
+    for (format,values) in [("pcm16",vec![0.25f32]),("pcm24",vec![0.25,-0.5]),("float32",vec![1.5,-0.5])] {
+        let root=tempfile::tempdir().unwrap();
+        let c=native_case(root.path(),format,&values);
+        let before=fs::read(root.path().join("source.wav")).unwrap();
+        let output=root.path().join("native-bundle");
+        sonic::build(&request(&c.input,&output),None,token()).unwrap();
+        let dna=read(&output.join("sonic-dna.json"));
+        let facts=dna["provider_extensions"]["renderflow.sonic"]["facts"].as_array().unwrap();
+        let selected=facts.iter().filter(|f|f["id"].as_str().unwrap().contains(".native_signal.")).collect::<Vec<_>>();
+        assert_eq!(selected.len(),values.len()*3+3);
+        let peak=selected.iter().find(|f|f["dimension"]=="sonic.technical.sample_peak_dbfs").unwrap();
+        assert_eq!(peak["value"]["amplitude_ratio"],f64::from(values[0].abs()));
+        if format=="float32" {assert!(peak["value"]["measurement"]["value"].as_f64().unwrap()>0.0);}
+        for f in selected.iter().filter(|f| f["dimension"]=="sonic.technical.integrated_loudness_lufs" || f["dimension"]=="sonic.technical.true_peak_dbtp") {
+            assert_eq!(f["value"]["measurement"]["kind"],"unavailable");
+            assert_eq!(f["value"]["measurement"]["reason"],"unsupported_native_signal_profile");
+            assert_eq!(f["evidence"]["runtime_qualified"],false);
+        }
+        let description=fs::read_to_string(output.join("audio-description.md")).unwrap();
+        assert!(description.contains("finite float headroom"));
+        assert!(description.contains("no loudness or true-peak measurement"));
+        assert_eq!(before,fs::read(root.path().join("source.wav")).unwrap());
+    }
+}
+#[test]
+fn native_silent_and_tiny_float_statistics_preserve_reason_and_range() {
+    for value in [0.0f32,1.0e-40] {
+        let root=tempfile::tempdir().unwrap();
+        let c=native_case(root.path(),"float32",&[value]);
+        let plan=sonic::plan(&c.input,None,token()).unwrap();
+        assert_eq!(plan.analyses[0]["normalized_native_signal_facts"],6);
+        let output=root.path().join("native-extreme");
+        sonic::build(&request(&c.input,&output),None,token()).unwrap();
+        let dna=read(&output.join("sonic-dna.json"));
+        let facts=dna["provider_extensions"]["renderflow.sonic"]["facts"].as_array().unwrap();
+        let peak=facts.iter().find(|f|f["dimension"]=="sonic.technical.sample_peak_dbfs").unwrap();
+        if value==0.0 {assert_eq!(peak["value"]["measurement"]["reason"],"silent_input");}
+        else {assert!(peak["value"]["measurement"]["value"].as_f64().unwrap() < -400.0);}
+    }
+}
+#[test]
+fn rebound_native_false_profiles_and_source_precision_are_refused() {
+    for mutation in 0..9 {
+        let root=tempfile::tempdir().unwrap();
+        let mut c=native_case(root.path(),"float32",&[1.5]);
+        match mutation {
+            0=>c.signal["source_format"]=json!("pcm24"),
+            1=>c.signal["method"]["full_scale_reference"]=json!(32768.0),
+            2=>c.signal["true_peak"]["value"]=measured(4.0),
+            3=>c.technical["decoded_pcm_sha256"]=json!("9".repeat(64)),
+            4=>c.outer["capabilities"][1]["status"]=json!("complete"),
+            5=>c.signal["channels"][0]["sample_peak"]["scope"]["channels"]=json!([1]),
+            6=>c.signal["commands"]=meter_commands(),
+            7=>c.signal["clipping_regions"]=json!([{"channel":0,"range":{"start":0,"end":48001}}]),
+            _=>c.signal["channels"][0]["rms_ratio"]=json!(2.0),
+        }
+        c.save(root.path());
+        assert!(sonic::plan(&c.input,None,token()).is_err(),"{mutation}");
+    }
+}
+#[test]
+fn native_context_is_explicit_closed_and_excludes_legacy_meter_selection() {
+    let root=tempfile::tempdir().unwrap();
+    let c=native_case(root.path(),"pcm24",&[0.25]);
+    for context in [json!(null),json!(["signal","native-sample-statistics-v1"]),
+        json!({"artifact_id":"signal","profile":"unknown"}),
+        json!({"artifact_id":"signal","profile":"native-sample-statistics-v1","approve":true})]
+    {
+        let mut raw=serde_json::to_value(&c.recipe).unwrap();
+        raw["analyses"][0]["native_signal_context"]=context;
+        assert!(sonic::parse(&serde_json::to_vec(&raw).unwrap()).is_err());
+    }
+    let mut raw=serde_json::to_value(&c.recipe).unwrap();
+    raw["analyses"][0]["signal_context"]=json!({"artifact_id":"signal"});
+    assert!(sonic::parse(&serde_json::to_vec(&raw).unwrap()).is_err());
+}
+#[test]
+fn omitted_native_context_stays_unprojected_and_legacy_encoding_is_unchanged() {
+    let root=tempfile::tempdir().unwrap();
+    let mut c=native_case(root.path(),"pcm24",&[0.25]);
+    c.recipe.analyses[0].native_signal_context=None;
+    let raw=serde_json::to_value(&c.recipe).unwrap();
+    assert!(raw["analyses"][0].get("native_signal_context").is_none());
+    c.save(root.path());
+    let plan=sonic::plan(&c.input,None,token()).unwrap();
+    assert!(plan.analyses[0].get("normalized_native_signal_facts").is_none());
+    assert!(plan.analyses[0].get("normalized_signal_facts").is_none());
+}
+#[test]
+fn native_retained_readback_detects_changed_evidence_without_recomputing_statistics() {
+    let root=tempfile::tempdir().unwrap();
+    let c=native_case(root.path(),"float32",&[1.5]);
+    let output=root.path().join("retained-native");
+    sonic::build(&request(&c.input,&output),None,token()).unwrap();
+    let dna=fs::read(output.join("sonic-dna.json")).unwrap();
+    let query=sonic::readback::ReadbackRequest {schema_version:"renderflow.sonic-readback-request/v1".into(),
+        directory:output.clone(),receipt_sha256:hash(&fs::read(output.join("sonic-run.json")).unwrap()),input:Some(c.input.clone())};
+    assert_eq!(sonic::readback::inspect(&query,token()).unwrap().source_state,"current");
+    fs::write(root.path().join("signal.json"),b"changed supplied native report").unwrap();
+    assert_eq!(sonic::readback::inspect(&query,token()).unwrap().source_state,"unavailable_or_changed");
+    assert_eq!(dna,fs::read(output.join("sonic-dna.json")).unwrap());
+}

@@ -19,6 +19,9 @@ fn topic(dimension: &str) -> &'static str {
     if matches!(dimension,"sonic.technical.integrated_loudness_lufs"|"sonic.technical.loudness_range_lu"|"sonic.technical.true_peak_dbtp") {
         return "metering";
     }
+    if matches!(dimension, "sonic.technical.sample_peak_dbfs" | "sonic.technical.rms_dbfs" | "sonic.technical.crest_factor_db") {
+        return "sample_statistics";
+    }
     if dimension.starts_with("sonic.technical.") {
         "technical"
     } else if dimension.starts_with("sonic.rhythm.") {
@@ -36,6 +39,7 @@ fn topic(dimension: &str) -> &'static str {
 
 pub(super) const DESCRIPTION_REVISION: &str = "sonic-evidence-description/2";
 pub(super) const SIGNAL_DESCRIPTION_REVISION:&str="sonic-evidence-description/3";
+pub(super) const NATIVE_SIGNAL_DESCRIPTION_REVISION:&str="sonic-evidence-description/4";
 pub(super) const GUIDANCE_REVISION: &str = "renderflow.sonic-guidance/2";
 fn shorten(text: &str, maximum: usize) -> String {
     const END: &str = " [excerpt; complete fact retained in Sonic DNA]";
@@ -83,7 +87,12 @@ fn meter_line(fact:&SonicFact)->String {
     let m=&fact.value["measurement"];
     let reported=if m["kind"]=="measured" {format!("{} {}",m["value"],fact.value["unit"].as_str().unwrap_or("unavailable unit"))}
         else{format!("unavailable ({})",m["reason"].as_str().unwrap_or("unspecified"))};
-    format!("Source-reported {label}: {reported}; method EBU R128 / legacy_ebur128. Source/PCM bytes and declared tool/method identities are bound; values were not recomputed and provider authenticity is not established.")
+    let method = fact.value["method"].as_str().unwrap_or("EBU R128 / legacy_ebur128");
+    let mut text = format!("Source-reported {label}: {reported}; method {method}. Source/PCM bytes and declared tool/method identities are bound; values were not recomputed and provider authenticity is not established.");
+    if method == "aniflow.native-sample-statistics/v1" {
+        text.push_str(" This profile supplies no loudness or true-peak measurement.");
+    }
+    text
 }
 
 pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
@@ -92,6 +101,7 @@ pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
     for family in [
         "technical",
         "metering",
+        "sample_statistics",
         "rhythm",
         "harmony",
         "arrangement",
@@ -113,6 +123,7 @@ pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
             "rhythm"|"harmony"=>"Reported values remain separate; no preferred estimate or correction is selected. ",
             "note_candidates"=>"These are projected unreviewed note candidates, not an authored score or identified instrument. ",
             "lineage"=>"Declared stem relationships do not establish original-mix sample alignment or instrument/voice identity. ",
+            "sample_statistics"=>"Source-reported channel sample statistics preserve native amplitude, including finite float headroom. These are not loudness, true peak, distortion, musical quality or human approval. ",
             "metering"=>"Supplied meter values describe source-relative measurements, not normalization targets, mastering quality or standards compliance. ",
             "lyrics"=>"Supplied timed-text structure is not word accuracy, alignment or lyrical meaning. ",
             _=>"Selected evidence facts with their original uncertainty and scope. ",
@@ -150,7 +161,7 @@ pub(super) fn deterministic(facts: &[SonicFact]) -> DescriptionCandidate {
             text.push(' ');
         }
         sections.push(DescriptionSection {
-            topic: if family=="metering" {"technical"} else if matches!(family, "lineage" | "note_candidates") {
+            topic: if matches!(family, "metering" | "sample_statistics") {"technical"} else if matches!(family, "lineage" | "note_candidates") {
                 "arrangement"
             } else {
                 family

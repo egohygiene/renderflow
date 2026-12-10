@@ -36,7 +36,7 @@ use wav::WavInspection;
 pub use facts::{Confidence, SonicFact};
 pub use recipe::{
     parse, AnalysisInput, Companion, CompanionKind, CompanionTextFormat, Correction, FileInput,
-    MidiContext, SignalContext, SemanticMode, SemanticPolicy, SonicRecipe, StemContext, TimedTextContext, PROFILE,
+    MidiContext, SignalContext, NativeSignalContext, SemanticMode, SemanticPolicy, SonicRecipe, StemContext, TimedTextContext, PROFILE,
     SCHEMA,
 };
 pub use semantic::{DescriptionCandidate, DescriptionSection, EvidenceText, SemanticReport};
@@ -167,7 +167,7 @@ fn capture(input: &Path, token: ProcessCancellationToken) -> Result<Captured> {
             .zip(&files[evidence_start..])
             .map(|(declared, file)| (declared.id.as_str(), file.bytes.as_slice()))
             .collect::<BTreeMap<_, _>>();
-        let pcm_sha256=if analysis.signal_context.is_some() {local::sha256(&files[0].bytes[pcm.data_start..pcm.data_end])}else{String::new()};
+        let pcm_sha256=if analysis.signal_context.is_some() || analysis.native_signal_context.is_some() {local::sha256(&files[0].bytes[pcm.data_start..pcm.data_end])}else{String::new()};
         let projected = analysis::project(
             &file.bytes,
             &recipe.audio.sha256,
@@ -185,6 +185,10 @@ fn capture(input: &Path, token: ProcessCancellationToken) -> Result<Captured> {
         if let Some(count)=projected.signal_count {
             summary["normalized_signal_facts"]=json!(count);
             summary["signal_contract_revision"]=json!(analysis::SIGNAL_CONTRACT_PIN);
+        }
+        if let Some(count) = projected.native_signal_count {
+            summary["normalized_native_signal_facts"] = json!(count);
+            summary["native_signal_contract_revision"] = json!(analysis::NATIVE_SIGNAL_CONTRACT_PIN);
         }
         analyses.push(summary);
         ensure!(
@@ -292,8 +296,8 @@ fn capture(input: &Path, token: ProcessCancellationToken) -> Result<Captured> {
         &json!({"schema_version":"renderflow.sonic-intent/v1",
         "profile":PROFILE,"engine_version":env!("CARGO_PKG_VERSION"),"request_sha256":input_sha256,
         "inputs":files.iter().map(|file|&file.subject).collect::<Vec<_>>(),"aniflow_contract_revision":analysis::CONTRACT_PIN,
-        "normalizer_revision":if recipe.analyses.iter().any(|a|a.signal_context.is_some()) {"sonic-evidence-mappings/5"}else{"sonic-evidence-mappings/4"},
-        "description_renderer_revision":if recipe.analyses.iter().any(|a|a.signal_context.is_some()) {render::SIGNAL_DESCRIPTION_REVISION}else{render::DESCRIPTION_REVISION},"guidance_renderer_revision":render::GUIDANCE_REVISION,
+        "normalizer_revision":if recipe.analyses.iter().any(|a|a.native_signal_context.is_some()) {"sonic-evidence-mappings/6"}else if recipe.analyses.iter().any(|a|a.signal_context.is_some()) {"sonic-evidence-mappings/5"}else{"sonic-evidence-mappings/4"},
+        "description_renderer_revision":if recipe.analyses.iter().any(|a|a.native_signal_context.is_some()) {render::NATIVE_SIGNAL_DESCRIPTION_REVISION}else if recipe.analyses.iter().any(|a|a.signal_context.is_some()) {render::SIGNAL_DESCRIPTION_REVISION}else{render::DESCRIPTION_REVISION},"guidance_renderer_revision":render::GUIDANCE_REVISION,
         "semantic_skill_sha256":local::sha256(semantic::SKILL_SOURCE.as_bytes())}),
     )?);
     Ok(Captured {

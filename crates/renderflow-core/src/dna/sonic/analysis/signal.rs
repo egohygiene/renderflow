@@ -1,5 +1,7 @@
 //! Explicit retained v2 loudness evidence. No media analysis or producer execution.
 use super::*;
+mod native;
+pub(super) const NATIVE_CONTRACT_REVISION: &str = native::CONTRACT_REVISION;
 use crate::dna::sonic::recipe::SignalContext;
 
 pub(super) const CONTRACT_REVISION: &str = "d5290bef8ec77901010ac9e69be541fc122c21ac";
@@ -304,4 +306,10 @@ pub(super) fn project(value:&Analysis,selection:&SignalContext,payloads:&BTreeMa
     Ok(Projected{facts,unprojected:json!({"channel_statistics":report.channels.len(),"short_term_windows":report.short_term.len(),
         "silence_regions":report.silence_regions.len(),"clipping_regions":report.clipping_regions.len(),
         "scope":"Only selected integrated loudness, LRA and true peak values/statuses are projected; no new timeline or musical inference."})})
+}
+
+pub(super) fn project_native(value: &Analysis, selection: &super::super::recipe::NativeSignalContext,
+    payloads: &BTreeMap<&str, &[u8]>, artifacts: &BTreeMap<&str, (&str, u64)>,
+    manifest: &str, pcm: WavInspection, pcm_sha256: &str) -> Result<Projected> {
+    native::project(value, selection, payloads, artifacts, manifest, pcm, pcm_sha256)
 }
