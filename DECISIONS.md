@@ -3,12 +3,12 @@ schema: aether.architecture-document/v1
 id: renderflow-decisions
 title: Renderflow Decisions
 kind: architecture-document
-version: 0.1.0
+version: 0.1.1
 status: draft
 owners:
   - egohygiene
 created: 2026-08-19
-updated: 2026-08-19
+updated: 2026-12-14
 governed_by:
   - architecture-decisions
 depends_on:
@@ -26,6 +26,14 @@ supersedes: []
 ---
 
 # Renderflow Decisions
+
+## Proposed summary consumer continuation
+
+[ADR-0005](docs/decisions/ADR-0005-summary-consumer.md) records the proposed
+native summary readback/consumer boundary. It reuses the existing runtime,
+source capture, artifact observer and explicit review owner; it does not ratify
+an interoperable suite runtime or promote source contracts into releases.
+
 
 ## Purpose
 

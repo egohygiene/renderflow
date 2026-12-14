@@ -29,13 +29,24 @@ pub fn describe() -> Result<Value> {
             "run_argv":["build","--config","{configuration}"],
             "resume_argv":["build","--config","{configuration}","--resume"],
             "acceptance_argv":["publication-status","--manifest","{manifest}","--manifest-sha256","{manifest_sha256}","--output-root","{output_root}"],
-            "source_mutation":false, "resume_scope":"graph checkpoints only; frozen native builds refuse resume"}],
+            "source_mutation":false, "resume_scope":"graph checkpoints only; frozen native builds refuse resume"},
+            {"id":"publication-summary-local-v1", "input":"renderflow.publication-summary/v1 plus exact native local/disabled runtime profile and catalog",
+             "plan_argv":["summary","plan","--recipe","{recipe}","--profile","{profile}","--catalog","{catalog}"],
+             "run_argv":["summary","generate","--recipe","{recipe}","--profile","{profile}","--catalog","{catalog}","--store","{store}","--output-dir","{output_root}"],
+             "acceptance_argv":["summary","status","--output-root","{output_root}","--receipt-sha256","{receipt_sha256}","--store","{store}"],
+             "source_mutation":false,"retry":"never infer a replay; completed receipt readback only",
+             "scope":"one optional local text call; candidate awaits separate operator review; no publication",
+             "budgets":"native profile v1 only; unsupported portable guarantees must be refused",
+             "schemas":["renderflow.publication-summary/v1","renderflow.ai-runtime-profile/v1","renderflow.summary-status/v1"]}],
         "routes":routes, "tool_requirements":tools.all().collect::<Vec<_>>(), "creative_routes":creative,
         "additional_native_surfaces":["ordered collection PDF/EPUB", "composition", "presentation", "briefing", "print", "speech", "Sonic evidence", "screenplay", "bounded SVG raster and viewport"],
         "schemas":[
             digest("renderflow-v2",include_bytes!("../../../schemas/renderflow-v2.schema.json")),
             digest("renderflow-run-v1",include_bytes!("../../../schemas/renderflow-run-v1.schema.json")),
-            digest("renderflow-provider-v1",include_bytes!("../../../schemas/renderflow-provider-v1.schema.json"))
+            digest("renderflow-provider-v1",include_bytes!("../../../schemas/renderflow-provider-v1.schema.json")),
+            digest("renderflow-publication-summary-v1",include_bytes!("../../../schemas/renderflow-publication-summary-v1.schema.json")),
+            digest("renderflow-ai-runtime-profile-v1",include_bytes!("../../../schemas/renderflow-ai-runtime-profile-v1.schema.json")),
+            digest("renderflow-summary-status-v1",include_bytes!("../../../schemas/renderflow-summary-status-v1.schema.json"))
         ],
         "target_objectives":["aarch64-apple-darwin","x86_64-unknown-linux-gnu","x86_64-apple-darwin","x86_64-pc-windows-msvc"],
         "qualification":"not_established_by_contract_description", "runtime_availability":"requires_current_tool_model_and_native_evidence"

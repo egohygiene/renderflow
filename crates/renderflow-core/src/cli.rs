@@ -1456,6 +1456,15 @@ pub enum AiCommands {
 
 #[derive(Subcommand, Debug)]
 pub enum SummaryCommands {
+    /// Inspect an exact retained summary bundle and CAS candidate; no inference or writes
+    Status {
+        #[arg(long)]
+        output_root: String,
+        #[arg(long)]
+        receipt_sha256: String,
+        #[arg(long)]
+        store: String,
+    },
     /// Inspect captured source coverage and runtime declarations without inference
     Plan {
         #[arg(long)]

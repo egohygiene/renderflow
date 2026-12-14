@@ -3,12 +3,12 @@ schema: aether.architecture-document/v1
 id: renderflow-architecture
 title: Renderflow Architecture
 kind: architecture-document
-version: 0.1.10
+version: 0.1.11
 status: draft
 owners:
   - egohygiene
 created: 2026-08-19
-updated: 2026-12-09
+updated: 2026-12-14
 governed_by:
   - architecture-architecture
 depends_on:
@@ -23,6 +23,19 @@ supersedes: []
 ---
 
 # Renderflow Architecture
+
+## Retained summary result boundary
+
+The publication-summary owner exposes bounded read-only receipt/payload/CAS
+observation without opening or creating an artifact store. Candidate identity,
+selected-source/slice membership, profile/skill/native execution joins and
+review-required state are checked through the existing summary validators.
+Current local relationships do not authenticate a model, certify paraphrase
+accuracy or grant review/publication authority. A separate advertised local
+summary profile lets Flow translate this native contract; the canonical build
+profile retains its offline/no-AI policy. Existing provider clients and one-call
+budgets remain the only inference owner. No native qualification is inferred.
+
 
 ## Local support diagnostics
 

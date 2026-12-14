@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egohygiene.github.io/renderflow/schemas/renderflow-summary-status-v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receipt_sha256",
+    "status",
+    "candidate_id",
+    "plan",
+    "files",
+    "dependencies",
+    "review_required",
+    "semantics_verified",
+    "runtime_qualified",
+    "publication_approved",
+    "scope"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "renderflow.summary-status/v1"
+    },
+    "receipt_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "status": {
+      "enum": [
+        "disabled",
+        "unavailable",
+        "refused",
+        "failed",
+        "invalid",
+        "cancelled",
+        "awaiting_review"
+      ]
+    },
+    "candidate_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 4096
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "recipe_sha256",
+        "sources",
+        "slice_ids",
+        "selected_input_bytes",
+        "profile",
+        "coverage_note"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "renderflow.summary-plan/v1"
+        },
+        "recipe_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sources": {
+          "$ref": "renderflow-summary-candidate-v1.schema.json#/properties/sources"
+        },
+        "slice_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        },
+        "selected_input_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 131072
+        },
+        "profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema_version",
+            "profile_id",
+            "profile_sha256",
+            "mode",
+            "status",
+            "diagnostic_code",
+            "resolution",
+            "endpoint_identity",
+            "cost_status",
+            "runtime_qualified"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": "renderflow.ai-profile-plan/v1"
+            },
+            "profile_id": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "profile_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "mode": {
+              "enum": [
+                "disabled",
+                "local_only",
+                "remote"
+              ]
+            },
+            "status": {
+              "enum": [
+                "disabled",
+                "unavailable",
+                "incompatible",
+                "refused",
+                "declared_ready"
+              ]
+            },
+            "diagnostic_code": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "resolution": {
+              "anyOf": [
+                {
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "endpoint_identity": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "cost_status": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "runtime_qualified": {
+              "const": false
+            }
+          }
+        },
+        "coverage_note": {
+          "type": "string",
+          "maxLength": 1024
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "size_bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "size_bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          }
+        }
+      }
+    },
+    "review_required": {
+      "const": true
+    },
+    "semantics_verified": {
+      "const": false
+    },
+    "runtime_qualified": {
+      "const": false
+    },
+    "publication_approved": {
+      "const": false
+    },
+    "scope": {
+      "const": "retained byte and candidate relationships only; no fresh inference, semantic review, runtime attestation or publication authority"
+    }
+  }
+}
