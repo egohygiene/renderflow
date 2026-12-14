@@ -119,6 +119,16 @@ pub fn observed_artifact(
     maximum: usize,
     token: ProcessCancellationToken,
 ) -> Result<Vec<u8>> {
+    observed_artifact_at(store.root(), artifact, maximum, token)
+}
+
+/// Read an existing CAS subject without creating/opening a writable store.
+pub fn observed_artifact_at(
+    root: &Path,
+    artifact: &Artifact,
+    maximum: usize,
+    token: ProcessCancellationToken,
+) -> Result<Vec<u8>> {
     ensure!(
         artifact.size_bytes() <= maximum as u64
             && artifact.digest().algorithm() == crate::artifact::DigestAlgorithm::Sha256,
@@ -141,7 +151,7 @@ pub fn observed_artifact(
         .relative_path()
         .to_str()
         .context("summary.artifact.path")?;
-    let mut capture = local::Capture::new(store.root(), token)?;
+    let mut capture = local::Capture::new(root, token)?;
     let bytes = capture.read(relative, maximum)?;
     ensure!(
         bytes.len() as u64 == artifact.size_bytes()

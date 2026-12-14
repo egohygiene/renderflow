@@ -15,6 +15,11 @@ pub fn run(command: SummaryCommands) -> Result<()> {
     let signal = token.clone();
     ctrlc::set_handler(move || signal.cancel())?;
     match command {
+        SummaryCommands::Status { output_root, receipt_sha256, store } => {
+            emit(&serde_json::to_value(summary::retained::status(
+                Path::new(&output_root), &receipt_sha256, Path::new(&store), token,
+            )?)?)?;
+        }
         SummaryCommands::Plan {
             recipe,
             profile,

@@ -364,3 +364,78 @@ fn template_like_source_text_remains_data_and_candidate_tampering_changes_identi
     candidate.body.synopsis[0].text = "Changed".into();
     assert!(validate_candidate(&candidate).is_err());
 }
+
+
+fn retained_fixture() -> (Fixture, SummaryOutcome, std::path::PathBuf, String) {
+    let fixture = Fixture::new("Pip carries a lantern.");
+    let prepared = fixture.capture();
+    let outcome = run(&fixture, &prepared, &Fake::new(&prepared));
+    let output = fixture.root.path().join("bundle");
+    review::publish_outcome(&outcome, &fixture.store, &output, ProcessCancellationToken::new()).unwrap();
+    let digest = local::sha256(&std::fs::read(output.join("summary-receipt.json")).unwrap());
+    (fixture, outcome, output, digest)
+}
+
+#[test]
+fn retained_summary_reobserves_candidate_cas_without_inference_or_writes() {
+    let (fixture, outcome, output, digest) = retained_fixture();
+    let before = std::fs::read(output.join("summary-receipt.json")).unwrap();
+    let status = retained::status(&output, &digest, fixture.store.root(), ProcessCancellationToken::new()).unwrap();
+    assert_eq!(status.status, SummaryStatus::AwaitingReview);
+    assert_eq!(status.candidate_id, outcome.candidate.map(|c| c.candidate_id));
+    assert_eq!(status.dependencies.len(), 1);
+    assert!(status.review_required && !status.semantics_verified && !status.publication_approved);
+    assert_eq!(before, std::fs::read(output.join("summary-receipt.json")).unwrap());
+}
+
+#[test]
+fn retained_summary_refuses_changed_payload_and_extra_members() {
+    let (fixture, _, output, digest) = retained_fixture();
+    std::fs::write(output.join("unexpected.json"), b"{}").unwrap();
+    assert!(retained::status(&output, &digest, fixture.store.root(), ProcessCancellationToken::new()).is_err());
+    std::fs::remove_file(output.join("unexpected.json")).unwrap();
+    std::fs::write(output.join("candidate.json"), b"{}").unwrap();
+    assert!(retained::status(&output, &digest, fixture.store.root(), ProcessCancellationToken::new()).is_err());
+}
+
+#[test]
+fn retained_summary_requires_exact_receipt_and_current_cas() {
+    let (fixture, outcome, output, digest) = retained_fixture();
+    assert!(retained::status(&output, &"0".repeat(64), fixture.store.root(), ProcessCancellationToken::new()).is_err());
+    let cas = fixture.store.payload_path(outcome.artifact.as_ref().unwrap()).unwrap();
+    std::fs::write(cas, b"changed").unwrap();
+    assert!(retained::status(&output, &digest, fixture.store.root(), ProcessCancellationToken::new()).is_err());
+}
+
+#[test]
+fn retained_summary_never_creates_missing_store() {
+    let (fixture, _, output, digest) = retained_fixture();
+    let missing = fixture.root.path().join("missing-store");
+    assert!(retained::status(&output, &digest, &missing, ProcessCancellationToken::new()).is_err());
+    assert!(!missing.exists());
+}
+
+#[test]
+fn retained_summary_binds_native_model_and_plan_membership() {
+    let (_, mut outcome, _, _) = retained_fixture();
+    outcome.plan.slice_ids[0] = "different".into();
+    assert!(retained::validate_outcome(&outcome).is_err());
+    let (_, mut outcome, _, _) = retained_fixture();
+    outcome.candidate.as_mut().unwrap().processing.settings_sha256 = "0".repeat(64);
+    assert!(retained::validate_outcome(&outcome).is_err());
+}
+
+#[test]
+fn retained_summary_cannot_promote_disabled_state_or_hide_extra_attempts() {
+    let (fixture, mut outcome, _, _) = retained_fixture();
+    outcome.status = SummaryStatus::Disabled;
+    assert!(retained::validate_outcome(&outcome).is_err());
+    let prepared = fixture.capture();
+    let (mut profile, catalog) = configured();
+    profile.mode = RuntimeMode::Disabled;
+    let mut disabled = generate_with_provider(&prepared, &profile, &catalog, &fixture.store,
+        ProcessCancellationToken::new(), None, &Fake::new(&prepared)).unwrap();
+    retained::validate_outcome(&disabled).unwrap();
+    disabled.operation.observed_attempts = Some(2);
+    assert!(retained::validate_outcome(&disabled).is_err());
+}

@@ -2,6 +2,7 @@
 //! skill runtime. Selected text and model output never carry publish authority.
 mod model;
 pub mod review;
+pub mod retained;
 use super::local;
 use crate::ai::profile::{ProfileStatus, RuntimeMode, RuntimeProfile};
 use crate::ai::{

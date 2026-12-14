@@ -162,3 +162,32 @@ This is a Renderflow-owned proposed mapping to Flow #80. Shared-profile
 ratification, released-consumer interoperability, full mock conformance and
 measured local model/hardware quality remain open under #456. The included
 evaluation template has no results. Deterministic publishing stays independent.
+
+
+## Retained result inspection
+
+The source-only `publication-summary-local-v1` descriptor profile is separate
+from canonical builds and remains unqualified until actual release/provider
+evidence exists. After explicit generation, retain the actual SHA-256 of
+`summary-receipt.json` and inspect existing bytes without another model call:
+
+```sh
+renderflow summary status --output-root /absolute/private/summary-output \
+  --receipt-sha256 ACTUAL_RECEIPT_SHA256 --store /absolute/private/summary-cas
+```
+
+The SDK is `publication::summary::retained::status`. It requires exact bundle
+membership, current payload and CAS bytes, and candidate/profile/skill/native
+evidence joins. Missing stores are never initialized. Disabled/failure states
+remain explicit, and awaiting-review text is never an accepted publication.
+Readback checks retained relationships, not current runtime availability,
+authenticated model identity, semantic grounding or human approval.
+
+Consumers use the exact native runtime profile. Its single-attempt byte/token/
+response/deadline bounds remain; a Flow portable profile is a different contract.
+Context-token, RSS/VRAM, disk and hard monetary guarantees absent from the native
+contract must be refused rather than silently translated. The local service's
+own egress policy is an operator declaration, not observed offline attestation.
+
+Six retained-result controls are authored, **NOT RUN**. Compiler, schema-engine,
+CLI/native provider, semantic and host/release qualification remain deferred.
