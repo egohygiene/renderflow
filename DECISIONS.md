@@ -3,7 +3,7 @@ schema: aether.architecture-document/v1
 id: renderflow-decisions
 title: Renderflow Decisions
 kind: architecture-document
-version: 0.1.1
+version: 0.1.2
 status: draft
 owners:
   - egohygiene
@@ -26,6 +26,15 @@ supersedes: []
 ---
 
 # Renderflow Decisions
+
+## Docling decision-packet continuation
+
+The existing proposed [Docling evaluation ADR0006](docs/decisions/ADR-0006-docling-evaluation.md)
+now has a [structured final-review packet](docs/work/530/REVIEW-20261214.md).
+It records current source/reference inventory and explicit unknown native,
+semantic/license/resource measurements. Adopt/adapt/defer/reject remains a real
+final-B4 reviewer decision; no source packet ratifies it or changes defaults.
+
 
 ## Proposed summary consumer continuation
 

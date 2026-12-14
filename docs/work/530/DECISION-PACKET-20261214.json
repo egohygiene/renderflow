@@ -1,0 +1,122 @@
+{
+  "schema_version": "renderflow.docling-review-packet/v1",
+  "owner_issue": "https://github.com/egohygiene/flow/issues/171",
+  "source_owner": "https://github.com/egohygiene/renderflow/issues/530",
+  "status": "ready_for_final_B4_evaluation_and_review",
+  "adoption_decision": null,
+  "reviewer": null,
+  "review_reference": null,
+  "defaults_changed": false,
+  "flow_native_route_enabled": false,
+  "source_baseline": {
+    "renderflow_revision": "99a7c0c2e69289629a5c833abd50aea17ff08fc6",
+    "docling_version": "2.157.0",
+    "docling_revision": "260458bef5e3c2ac86f5f960e220d7a27b8baea5",
+    "observation_kind": "repository_source_constants_and_retained_upstream_inventory; no current native or transitive audit"
+  },
+  "licensing": {
+    "code": "MIT, retained official Docling source reference",
+    "model_weights": "must be reviewed per exact selected artifact",
+    "transitive_dependencies": "unqualified; pin versions/wheels/notices separately",
+    "approval_record": null
+  },
+  "runtime": {
+    "python_declared": ">=3.10,<4.0",
+    "package": "docling -> docling-slim[standard]==2.157.0",
+    "native_components": [
+      "docling-core",
+      "docling-parse",
+      "selected layout model",
+      "selected table model",
+      "native inference and PDF dependencies"
+    ],
+    "entrypoint_identity": null,
+    "runtime_lock_identity": null,
+    "actual_abi_or_complete_environment_observed": false,
+    "models": {
+      "maximum_files": 128,
+      "maximum_file_bytes": 268435456,
+      "maximum_total_bytes": 536870912,
+      "selected_inventory": null
+    },
+    "offline": {
+      "requested": true,
+      "mechanism": "HF_HUB_OFFLINE, TRANSFORMERS_OFFLINE, telemetry opt-outs and process network-deny intent",
+      "os_network_sandbox": false,
+      "measured_egress": null,
+      "qualified": false
+    },
+    "acquisition_performed": false
+  },
+  "fixture": {
+    "repository_file": "crates/renderflow-core/data/docling/pilot.pdf",
+    "git_blob": "47fef4c4d127991c9a697a93ba63952cde1c40bf",
+    "source_revision": "99a7c0c2e69289629a5c833abd50aea17ff08fc6",
+    "content": "original synthetic one-page PDF: heading, ruled table and vector triangle",
+    "actual_artifact_sha256": null,
+    "actual_native_baseline": null,
+    "public_redistribution": "repository-authored synthetic fixture; no private document selected"
+  },
+  "scope": {
+    "admitted_format": "bundled synthetic PDF only",
+    "pipeline": "standard/CPU/one-thread/docling_parse/accurate tables/no OCR/remote services/external plugins; placeholder pictures",
+    "upstream_other_formats": "not claimed by this adapter",
+    "source_region_evidence": "DoclingDocument-v1 page/box/origin/pointer/span subset plus source-aware fixture comparison",
+    "semantic_fidelity": "not established by layout overlap or structural baseline"
+  },
+  "measurements": {
+    "provider_version": null,
+    "baseline_duration_ms": null,
+    "conversion_duration_ms": null,
+    "peak_rss_bytes": null,
+    "peak_working_bytes": null,
+    "reading_order_review": null,
+    "heading_review": null,
+    "table_cells_review": null,
+    "figure_review": null,
+    "missing_content_review": null,
+    "coordinate_or_span_loss": null,
+    "timeout_cancel_failure_observations": null,
+    "unknown_reason": "native evaluation and human review deferred; null means unavailable, never zero or passed"
+  },
+  "existing_owners": {
+    "evaluate": "crates/renderflow-core/src/docling/mod.rs",
+    "source_projection": "crates/renderflow-core/src/docling/projection.rs",
+    "layout_comparison": "crates/renderflow-core/src/docling/comparison.rs",
+    "cli": "crates/renderflow-core/src/commands/docling.rs",
+    "process": "existing ProcessExecutor",
+    "intake": "existing IntakeEngine baseline",
+    "artifacts": "existing ArtifactStore/publication confined capture",
+    "future_adoption": "existing ToolRegistry/AdapterCatalog only",
+    "flow_boundary": "future explicitly advertised versioned native profile and receipt; current canonical/summary routes must refuse Docling"
+  },
+  "decisions": [
+    {
+      "choice": "adopt",
+      "requires": "actual semantic/resource/offline/license/failure evidence; explicit reviewer; supported native profile and consumer tests before defaults"
+    },
+    {
+      "choice": "adapt",
+      "requires": "named bounded missing capability and evidence; implement through existing owners without a second converter"
+    },
+    {
+      "choice": "defer",
+      "requires": "genuine reviewer choice and retained reason/evidence; source packet alone does not approve deferral"
+    },
+    {
+      "choice": "reject",
+      "requires": "genuine reviewer choice and retained failed comparison/license/resource evidence; no invented no-go"
+    }
+  ],
+  "execution": {
+    "compiler": "NOT RUN",
+    "tests": "NOT RUN",
+    "schema_engine": "NOT RUN",
+    "native_provider": "NOT RUN",
+    "models": "NOT ACQUIRED/RUN",
+    "host_qualification": "NOT RUN",
+    "actual_decision": "PENDING",
+    "publication": "NOT PERFORMED"
+  },
+  "final_owner": "https://github.com/egohygiene/flow/issues/88"
+}

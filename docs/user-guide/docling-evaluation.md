@@ -1,3 +1,7 @@
+Current [final-review packet](../work/530/REVIEW-20261214.md) records exact source
+and unknown measurements without selecting an adoption decision. The dated
+implementation narrative below remains source evidence, not a reviewed default.
+
 # Optional Docling evaluation
 
 This is an explicitly selected **unqualified synthetic experiment**, separate
