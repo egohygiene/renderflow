@@ -3,12 +3,12 @@ schema: aether.architecture-document/v1
 id: renderflow-roadmap
 title: Renderflow Roadmap
 kind: architecture-document
-version: 0.1.18
+version: 0.1.19
 status: draft
 owners:
   - egohygiene
 created: 2026-08-19
-updated: 2026-10-29
+updated: 2026-12-15
 governed_by:
   - architecture-roadmap
 depends_on:
@@ -25,6 +25,23 @@ supersedes: []
 ---
 
 # Renderflow Roadmap
+
+## Final boss-session owner — December15,2026
+
+The maintainer requested one remaining Flow-suite tracker:
+[Flow88](https://github.com/egohygiene/flow/issues/88). This repo's remaining open tracker scope transfers there for
+independent source closeout, later hands-on checks/decisions, audit/repairs and
+qualified release readiness. See the immutable [full issue/comment intake](https://github.com/egohygiene/flow/blob/cdd01b9b4f3afc065c2f68ae8c13b552f6ac62a8/docs/work/88/source-intake-20261215/README.md)
+and [boss-session guide](https://github.com/egohygiene/flow/blob/cdd01b9b4f3afc065c2f68ae8c13b552f6ac62a8/docs/work/88/BOSS-SESSION-20261215.md).
+
+Closing a superseded tracker changes ownership, not implementation or acceptance.
+Every original body/comment/predecessor criterion, genuine human decision,
+known failure, provider/release/consumer dependency and current execution
+deferral remains active under the final owner. Unfinished implementation stays
+a blocker. No compiler/tests/native/model/host/CI/install/release ran, and no
+green support matrix or working Homebrew installation is inferred.
+Earlier dated issue navigation below remains historical source context.
+
 
 ## #420 — verified streamed delivery and native-schema checkpoint
 
