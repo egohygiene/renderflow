@@ -1,0 +1,178 @@
+//! Bounded whole-file HEVC candidate checks for Flow preset v1.
+//! Authority stops at a disposable candidate. This API never publishes an output.
+use anyhow::{bail, ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use std::{fs, path::Path, time::Duration};
+
+use crate::process::{ProcessCancellationToken, ProcessExecutor, ProcessNetworkPolicy, ProcessRequest};
+use crate::toolchain::ToolRegistry;
+
+mod inspect;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(tag = "id", deny_unknown_fields)]
+pub enum Preset {
+    #[serde(rename = "hevc-software-quality")]
+    Software { version: u32, #[serde(default = "default_crf")] crf: u8 },
+    #[serde(rename = "hevc-macos-quality")]
+    Mac {
+        version: u32,
+        #[serde(default = "default_quality")]
+        quality: u8,
+        pixel_format: HardwareFormat,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum HardwareFormat {
+    #[serde(rename = "nv12")]
+    Nv12,
+    #[serde(rename = "p010le")]
+    P010Le,
+}
+
+const fn default_crf() -> u8 { 22 }
+const fn default_quality() -> u8 { 65 }
+
+impl Preset {
+    fn output_format(self) -> &'static str {
+        match self {
+            Self::Mac { pixel_format: HardwareFormat::Nv12, .. } => "yuv420p",
+            _ => "yuv420p10le",
+        }
+    }
+
+    fn encoder(self) -> Result<Vec<String>> {
+        match self {
+            Self::Software { version: 1, crf } if crf <= 51 => {
+                let mut args = strings(&["-c:v", "libx265", "-preset", "slow", "-crf"]);
+                args.push(crf.to_string());
+                args.extend(strings(&["-pix_fmt", "yuv420p10le", "-x265-params", "log-level=error"]));
+                Ok(args)
+            }
+            Self::Mac { version: 1, quality, pixel_format } if (1..=100).contains(&quality) => {
+                let pixel = match pixel_format {
+                    HardwareFormat::Nv12 => "nv12",
+                    HardwareFormat::P010Le => "p010le",
+                };
+                let mut args = strings(&["-c:v", "hevc_videotoolbox", "-allow_sw", "0", "-q:v"]);
+                args.push(quality.to_string());
+                args.extend(strings(&["-pix_fmt", pixel]));
+                Ok(args)
+            }
+            _ => bail!("unsupported HEVC preset version or control value"),
+        }
+    }
+}
+
+fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_owned()).collect()
+}
+
+fn path_text(path: &Path) -> Result<&str> {
+    path.to_str().context("expected a UTF-8 path")
+}
+
+fn arguments(source: &Path, scratch: &Path, preset: Preset) -> Result<Vec<String>> {
+    ensure!(source.is_absolute() && scratch.is_absolute() && source != scratch, "distinct absolute paths required");
+    let mut args = strings(&[
+        "-nostdin", "-v", "error", "-xerror", "-n", "-protocol_whitelist", "file",
+        "-f", "mov", "-i", path_text(source)?, "-map", "0", "-map_metadata", "0",
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-fps_mode:v", "passthrough",
+    ]);
+    args.extend(preset.encoder()?);
+    args.extend(strings(&[
+        "-tag:v", "hvc1", "-c:a", "copy", "-c:s", "copy", "-max_muxing_queue_size",
+        "1024", "-movflags", "+faststart", "-colorspace", "bt709", "-color_primaries",
+        "bt709", "-color_trc", "bt709", "-color_range", "tv", "-fs", "1073741824",
+        "-f", "mp4", path_text(scratch)?,
+    ]));
+    Ok(args)
+}
+
+fn run(tool: &str, args: Vec<String>, cancel: &ProcessCancellationToken, timeout: u64) -> Result<Vec<u8>> {
+    ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
+    let request = ProcessRequest::direct(tool.to_owned())
+        .args(args)
+        .timeout(Duration::from_secs(timeout))
+        .capture_limit(16 * 1024 * 1024)
+        .cancellation(cancel.clone())
+        .network_policy(ProcessNetworkPolicy::Deny)
+        .sandbox_profile("renderflow.hevc.whole-file/v1");
+    let output = ProcessExecutor::new().execute(request)?;
+    output.ensure_success()?;
+    ensure!(!output.stdout().truncated() && !output.stderr().truncated(), "truncated provider evidence");
+    ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
+    Ok(output.stdout().bytes().to_vec())
+}
+
+#[derive(Debug, Serialize)]
+pub struct CandidateCheck {
+    pub schema: &'static str,
+    pub preset: Preset,
+    pub ffmpeg: String,
+    pub ffprobe: String,
+    pub source_sha256: String,
+    pub candidate_sha256: String,
+    pub argv_sha256: String,
+    pub frames: u64,
+    pub streams: usize,
+    pub decoded_pixel_format: &'static str,
+    pub published: bool,
+}
+
+/// Exercise one approved route on a local file. The caller supplies no process arguments.
+/// Both success and failure discard the candidate. No release or host-wide qualification.
+pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
+    ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
+    let encoder = preset.encoder()?;
+    if matches!(preset, Preset::Mac { .. }) && !cfg!(target_os = "macos") {
+        bail!("VideoToolbox unavailable on this host, no fallback selected");
+    }
+    ensure!(source.is_absolute() && fs::canonicalize(source)? == source, "canonical source required");
+    ensure!(source.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("mp4")), "MP4 required");
+    inspect::container(source, false)?;
+    let original = super::handbrake::sha256_file(source)?.value;
+    let tools = ToolRegistry::builtins().assess_ids_current(["tool.ffmpeg", "tool.ffprobe"]);
+    let tool = |id: &str| -> Result<(String, String)> {
+        let item = tools.get(id).context("missing video tool registry entry")?;
+        ensure!(item.is_available(), "{id} unavailable");
+        Ok((item.selected_executable.clone().context("missing executable")?,
+            item.version_line.clone().context("missing tool version")?))
+    };
+    let (ffmpeg, encoder_version) = tool("tool.ffmpeg")?;
+    let (ffprobe, probe_version) = tool("tool.ffprobe")?;
+    let before = inspect::probe(&ffprobe, source, cancel)?;
+    inspect::admit(&before, preset, false)?;
+    let mut smoke = strings(&["-nostdin", "-v", "error", "-xerror", "-f", "lavfi", "-i",
+        "color=size=320x240:rate=24", "-frames:v", "2"]);
+    smoke.extend(encoder);
+    smoke.extend(strings(&["-f", "null", "-"]));
+    run(&ffmpeg, smoke, cancel, 45).context("requested HEVC encoder initialization failed, no fallback")?;
+
+    let work = tempfile::tempdir()?;
+    let candidate = work.path().join("candidate.mp4");
+    let args = arguments(source, &candidate, preset)?;
+    let argv_sha256 = crate::evidence::sha256_serialized(&args)?.value;
+    run(&ffmpeg, args, cancel, 1800)?;
+    inspect::container(&candidate, true)?;
+    let after = inspect::probe(&ffprobe, &candidate, cancel)?;
+    inspect::admit(&after, preset, true)?;
+    let frames = inspect::compare(&before, &after)?;
+    run(&ffmpeg, strings(&["-v", "error", "-nostdin", "-xerror", "-err_detect", "explode",
+        "-protocol_whitelist", "file", "-f", "mov", "-i", path_text(&candidate)?,
+        "-map", "0:v", "-map", "0:a?", "-f", "null", "-"]), cancel, 900)?;
+    ensure!(super::handbrake::sha256_file(source)?.value == original, "original changed");
+    let candidate_sha256 = super::handbrake::sha256_file(&candidate)?.value;
+    work.close()?;
+    ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
+    Ok(CandidateCheck {
+        schema: "renderflow.hevc-candidate-check/v1", preset, ffmpeg: encoder_version,
+        ffprobe: probe_version, source_sha256: original, candidate_sha256, argv_sha256,
+        frames, streams: before.streams.len(), decoded_pixel_format: preset.output_format(),
+        published: false,
+    })
+}
+
+#[cfg(test)]
+mod tests;

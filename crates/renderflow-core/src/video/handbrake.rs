@@ -577,7 +577,7 @@ fn emit_progress(
     }
 }
 
-fn sha256_file(path: &Path) -> Result<DigestEvidence> {
+pub(super) fn sha256_file(path: &Path) -> Result<DigestEvidence> {
     let mut file = File::open(path)
         .with_context(|| format!("failed to open '{}' for hashing", path.display()))?;
     let mut hasher = Sha256::new();
