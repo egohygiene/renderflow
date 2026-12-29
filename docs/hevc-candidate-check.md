@@ -49,7 +49,29 @@ A 16 MiB probe capture or process timeout can exclude long or complex inputs.
 The size check and FFmpeg file target are advisory during execution. Use
 adequate temporary space. The process network policy records intent.
 
-This SDK check returns diagnostic evidence only. A stable binding still needs
-real Mac/software tests, source and executable pins throughout execution,
-destination collision checks, atomic publication, cancellation recovery and
-accepted artifact receipts. The HandBrake CLI and Flow approval path are unchanged.
+## Keep a validated local MP4
+
+Only `video encode-hevc` keeps the result. Supply the SHA-256 of the
+selected input and an unused canonical absolute MP4 path. Review the
+source selection independently before using its digest.
+
+~~~sh
+renderflow video encode-hevc --input "/absolute/clip 夢.mp4" \
+  --expect-source-sha256 "$SOURCE_SHA256" --output "/absolute/final 夢.mp4" \
+  --preset-json '{"id":"hevc-software-quality","version":1,"crf":22}' --format json
+~~~
+
+The `renderflow.hevc-export/v1` result binds paths, source and output
+hashes, encoder and probe versions and executable hashes, effective preset,
+argument digest and validation results. Here `published` means that the
+validated MP4 was linked locally. No network distribution is performed.
+
+Both commands use a private input snapshot. Reserve space for it and the
+candidate. Use a trusted PATH with absolute directories and an output
+folder without concurrent writers. Tool hashes are rechecked before
+publication. These observations cannot prevent changes between reads.
+Export requires hard-link support. Cancellation observed before the link
+leaves the destination unused. The link commits the file. A subsequent
+readback or cleanup failure may leave a complete output. Preserve it for
+inspection and select another name before retrying. Forced termination
+can also leave temporary files. The checks confer no host qualification.

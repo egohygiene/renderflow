@@ -173,3 +173,45 @@ fn cancellation_and_platform_refusal_precede_opening_media() {
     token.cancel();
     assert!(check_candidate(source, software(), &token).unwrap_err().to_string().contains("cancelled"));
 }
+
+#[test]
+fn export_commit_is_exclusive_and_refuses_stale_or_cancelled_candidates() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let parent = dir.path().canonicalize()?;
+    let scratch = parent.join("candidate.mp4");
+    let output = parent.join("new 夢.mp4");
+    let token = ProcessCancellationToken::new();
+    fs::write(&scratch, b"validated fixture")?;
+    let digest = local::regular_digest(&scratch)?;
+    let cancelled = ProcessCancellationToken::new();
+    cancelled.cancel();
+    assert!(local::publish(&scratch, &output, &digest, &cancelled).is_err());
+    assert!(local::publish(&scratch, &output, &"0".repeat(64), &token).is_err());
+    assert!(!output.exists());
+    local::destination(&output)?;
+    fs::write(&output, b"other writer")?;
+    assert!(local::publish(&scratch, &output, &digest, &token).is_err());
+    assert_eq!(fs::read(&output)?, b"other writer");
+    let saved = parent.join("saved.mp4");
+    local::publish(&scratch, &saved, &digest, &token)?;
+    fs::remove_file(&scratch)?;
+    assert_eq!(local::regular_digest(&saved)?, digest);
+    assert!(local::destination(&saved).is_err());
+    assert!(local::destination(&parent.join("other.mov")).is_err());
+    assert!(local::destination(Path::new("relative.mp4")).is_err());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn dangling_output_links_remain_owned_by_the_original_writer() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let parent = dir.path().canonicalize()?;
+    let link = parent.join("dangling.mp4");
+    let missing = parent.join("missing.mp4");
+    std::os::unix::fs::symlink(&missing, &link)?;
+    assert!(local::destination(&link).is_err());
+    assert_eq!(fs::read_link(&link)?, missing);
+    assert!(!missing.exists());
+    Ok(())
+}

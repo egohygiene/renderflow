@@ -479,6 +479,9 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             } => commands::subtitles::run_extract(&input, stream_index, &output, &output_format)?,
         },
         Some(Commands::Video { subcommand }) => match subcommand {
+            VideoCommands::EncodeHevc { input, output, expect_source_sha256, preset_json, format } => {
+                commands::video::encode_hevc(&input, &output, &expect_source_sha256, &preset_json, &format)?
+            }
             VideoCommands::CheckHevc { input, preset_json, format } => {
                 commands::video::check_hevc(&input, &preset_json, &format)?
             }
