@@ -43,7 +43,8 @@ fn probe(candidate: bool) -> serde_json::Value {
     }
     json!({
         "format":{"format_name":"mov,mp4,m4a","duration":"1"},
-        "chapters":[], "streams":[v,{"index":1,"codec_type":"audio","codec_name":"aac","disposition":{"attached_pic":0}}],
+        "chapters":[], "streams":[v,{"index":1,"codec_type":"audio","codec_name":"aac",
+            "channels":2,"sample_rate":"48000","duration":"1","disposition":{"attached_pic":0}}],
         "packets":[{"stream_index":0,"pts_time":"0","data_hash":format!("SHA256:{}", "a".repeat(64))},
                    {"stream_index":1,"pts_time":"0","data_hash":format!("SHA256:{}", "b".repeat(64))}]
     })
@@ -74,6 +75,89 @@ fn reject_unsupported_or_changed_media() -> Result<()> {
     silent["streams"].as_array_mut().context("streams")?.pop();
     silent["packets"].as_array_mut().context("packets")?.pop();
     inspect::admit(&serde_json::from_value(silent)?, software(), false)?;
+    Ok(())
+}
+
+#[test]
+fn reject_partial_or_invalid_packet_evidence() -> Result<()> {
+    for (key, value) in [("channels", json!(0)), ("sample_rate", json!("invalid")), ("duration", json!("0"))] {
+        let mut v = probe(false);
+        v["streams"][1][key] = value;
+        assert!(inspect::admit(&serde_json::from_value(v)?, software(), false).is_err());
+    }
+    let mut v = probe(true);
+    v["packets"][0]["data_hash"] = json!(format!("SHA256:{}", "z".repeat(64)));
+    assert!(inspect::admit(&serde_json::from_value(v)?, software(), true).is_err());
+    let mut v = probe(false);
+    v["packets"].as_array_mut().context("packets")?.pop();
+    assert!(inspect::admit(&serde_json::from_value(v)?, software(), false).is_err());
+    let mut v = probe(false);
+    v["streams"][0]["nb_read_frames"] = json!("2");
+    assert!(inspect::admit(&serde_json::from_value(v)?, software(), false).is_err());
+    Ok(())
+}
+
+#[test]
+fn allow_video_reordering_but_keep_packet_clocks_and_copied_streams_exact() -> Result<()> {
+    let mut left = probe(false);
+    let mut right = probe(true);
+    for v in [&mut left, &mut right] {
+        v["streams"][0]["nb_read_frames"] = json!("2");
+        let packets = v["packets"].as_array_mut().context("packets")?;
+        for index in 0..2 {
+            packets.push(json!({"stream_index":index,"pts_time":"0.5",
+                "data_hash":format!("SHA256:{}", "c".repeat(64))}));
+        }
+    }
+    let source = serde_json::from_value(left)?;
+    inspect::admit(&source, software(), false)?;
+    right["packets"].as_array_mut().context("packets")?.swap(0, 2);
+    let candidate = serde_json::from_value(right.clone())?;
+    inspect::admit(&candidate, software(), true)?;
+    assert_eq!(inspect::compare(&source, &candidate)?, 2);
+    let reject = |v| -> Result<()> {
+        let changed = serde_json::from_value(v)?;
+        inspect::admit(&changed, software(), true)?;
+        assert!(inspect::compare(&source, &changed).is_err());
+        Ok(())
+    };
+    let mut v = right.clone();
+    v["packets"].as_array_mut().context("packets")?.swap(1, 3);
+    reject(v)?;
+    let mut v = right.clone();
+    v["streams"][1]["duration"] = json!("0.98");
+    reject(v)?;
+    let mut v = right.clone();
+    v["format"]["duration"] = json!("1.02");
+    reject(v)?;
+    let mut v = right.clone();
+    v["packets"][0]["pts_time"] = json!("0");
+    reject(v)?;
+    right["streams"][1]["extradata_hash"] = json!(format!("SHA256:{}", "e".repeat(64)));
+    reject(right)
+}
+
+#[test]
+fn subtitle_packets_with_the_same_time_retain_source_order() -> Result<()> {
+    let mut left = probe(false);
+    let mut right = probe(true);
+    for v in [&mut left, &mut right] {
+        v["streams"].as_array_mut().context("streams")?.push(json!({
+            "index":2,"codec_type":"subtitle","codec_name":"mov_text","disposition":{"attached_pic":0}
+        }));
+        for label in ["a", "b"] {
+            v["packets"].as_array_mut().context("packets")?.push(json!({
+                "stream_index":2,"pts_time":"0","data_hash":format!("SHA256:{}", label.repeat(64))
+            }));
+        }
+    }
+    let source = serde_json::from_value(left)?;
+    inspect::admit(&source, software(), false)?;
+    let target = serde_json::from_value(right.clone())?;
+    inspect::admit(&target, software(), true)?;
+    assert_eq!(inspect::compare(&source, &target)?, 1);
+    right["packets"].as_array_mut().context("packets")?.swap(2, 3);
+    assert!(inspect::compare(&source, &serde_json::from_value(right)?).is_err());
     Ok(())
 }
 
