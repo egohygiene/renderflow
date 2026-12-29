@@ -1,5 +1,18 @@
 # Check a disposable HEVC encode
 
+Build the command with `cargo build --locked -p renderflow-cli`. Use a
+disposable synthetic MP4 and its canonical absolute path. The command returns
+one `renderflow.hevc-candidate-check/v1` JSON report on success. The CLI
+rejects an output path and extra encoder arguments. Interruption requests
+cancellation using the existing process executor.
+
+~~~sh
+renderflow video check-hevc --input "/absolute/clip 夢.mp4" \
+  --preset-json '{"id":"hevc-software-quality","version":1}' --format json
+~~~
+
+Use `cargo test --locked -p renderflow --lib hevc` for CLI and SDK controls.
+
 For [Flow #192](https://github.com/egohygiene/flow/issues/192), pass one
 resolved `steps[i].preset` from a Flow dry run plus a canonical MP4 source.
 Use a trusted, local synthetic clip. These examples run a real encode.

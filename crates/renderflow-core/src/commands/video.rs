@@ -37,6 +37,46 @@ pub fn run_transcode(
     emit(&report, format)
 }
 
+fn hevc_preset(raw: &str) -> Result<crate::video::hevc::Preset> {
+    anyhow::ensure!(raw.len() <= 1024, "HEVC preset exceeds 1024 bytes");
+    Ok(serde_json::from_str(raw)?)
+}
+
+fn hevc_cancellation() -> Result<crate::process::ProcessCancellationToken> {
+    let token = crate::process::ProcessCancellationToken::new();
+    let signal = token.clone();
+    ctrlc::set_handler(move || signal.cancel())?;
+    Ok(token)
+}
+
+pub fn check_hevc(input: &str, preset_json: &str, format: &str) -> Result<()> {
+    anyhow::ensure!(format == "json", "HEVC diagnostics require JSON");
+    let preset = hevc_preset(preset_json)?;
+    let token = hevc_cancellation()?;
+    let result = crate::video::hevc::check_candidate(std::path::Path::new(input), preset, &token)?;
+    emit(&result, format)
+}
+
+#[cfg(test)]
+mod hevc_arguments {
+    use super::hevc_preset;
+
+    #[test]
+    fn preset_is_one_bounded_typed_document() {
+        assert!(hevc_preset(r#"{"id":"hevc-software-quality","version":1}"#).is_ok());
+        for invalid in [
+            r#"{"id":"hevc-software-quality","version":1,"version":1}"#,
+            r#"{"id":"hevc-software-quality","version":1,"args":["-y"]}"#,
+            r#"{"id":"hevc-macos-quality","version":1}"#,
+            "null",
+        ] {
+            assert!(hevc_preset(invalid).is_err());
+        }
+        let long = format!("{}{}", " ".repeat(1024), r#"{"id":"hevc-software-quality","version":1}"#);
+        assert!(hevc_preset(&long).is_err());
+    }
+}
+
 struct CliVideoProgress;
 
 impl ProgressReporter for CliVideoProgress {
