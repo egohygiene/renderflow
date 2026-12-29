@@ -1,0 +1,176 @@
+use super::{path_text, run, strings, Preset, ProcessCancellationToken};
+use anyhow::{bail, ensure, Context, Result};
+use serde::Deserialize;
+use serde_json::Value;
+use std::{fs, io::{Read, Seek, SeekFrom}, path::Path};
+
+pub(super) fn container(path: &Path, faststart: bool) -> Result<()> {
+    let meta = fs::symlink_metadata(path)?;
+    ensure!(meta.is_file() && (16..=1_073_741_824).contains(&meta.len()), "expected regular MP4 up to 1 GiB");
+    let mut file = fs::File::open(path)?;
+    let mut pos = 0_u64;
+    let mut movie = None;
+    let mut data = None;
+    for _ in 0..4096 {
+        if pos == meta.len() { break; }
+        file.seek(SeekFrom::Start(pos))?;
+        let mut header = [0; 8];
+        file.read_exact(&mut header)?;
+        let short = u32::from_be_bytes(header[..4].try_into()?);
+        let kind = &header[4..];
+        ensure!(pos > 0 || kind == b"ftyp", "missing initial file type atom");
+        let length = match short {
+            0 => meta.len() - pos,
+            1 => {
+                let mut extended = [0; 8];
+                file.read_exact(&mut extended)?;
+                let large = u64::from_be_bytes(extended);
+                ensure!(large >= 16, "invalid extended atom");
+                large
+            }
+            _ => u64::from(short),
+        };
+        ensure!(length >= 8 && length <= meta.len() - pos, "invalid top-level atom");
+        match kind {
+            b"moov" => ensure!(movie.replace(pos).is_none(), "multiple movie atoms"),
+            b"mdat" => { data.get_or_insert(pos); }
+            b"moof" => bail!("fragmented MP4 is outside this profile"),
+            _ => {}
+        }
+        pos += length;
+    }
+    ensure!(pos == meta.len() && movie.is_some() && data.is_some(), "incomplete MP4");
+    ensure!(!faststart || movie < data, "movie atom must precede media data");
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub(super) struct Probe {
+    pub streams: Vec<Value>,
+    chapters: Vec<Value>,
+    format: Value,
+    packets: Vec<Packet>,
+}
+
+#[derive(Deserialize)]
+struct Packet {
+    stream_index: usize,
+    pts_time: String,
+    data_hash: String,
+}
+
+pub(super) fn probe(tool: &str, file: &Path, token: &ProcessCancellationToken) -> Result<Probe> {
+    let args = strings(&[
+        "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
+        "-show_streams", "-show_chapters", "-show_format", "-count_frames",
+        "-show_packets", "-show_data_hash", "sha256", "-show_entries",
+        "packet=stream_index,pts_time,data_hash:stream:stream_tags:stream_disposition:stream_side_data:chapter:format:format_tags",
+        "-of", "json", "-i", path_text(file)?,
+    ]);
+    Ok(serde_json::from_slice(&run(tool, args, token, 900)?)?)
+}
+
+fn number(text: &Value) -> Result<u64> {
+    Ok(text.as_str().context("missing decoded frame count")?.parse()?)
+}
+
+fn seconds(text: &str) -> Result<f64> {
+    let value: f64 = text.parse()?;
+    ensure!(value.is_finite() && value.abs() <= 3600.0, "unbounded time");
+    Ok(value)
+}
+
+pub(super) fn admit(report: &Probe, preset: Preset, candidate: bool) -> Result<()> {
+    ensure!(report.chapters.is_empty() && (1..=16).contains(&report.streams.len()), "unsupported chapters or stream count");
+    ensure!(report.format["format_name"].as_str().is_some_and(|s| s.split(',').any(|x| x == "mp4")), "expected MP4");
+    ensure!(seconds(report.format["duration"].as_str().context("missing duration")?)? > 0.0, "invalid duration");
+    let mut videos = 0;
+    for (index, stream) in report.streams.iter().enumerate() {
+        ensure!(stream["index"].as_u64() == Some(index as u64), "non-contiguous stream indices");
+        ensure!(stream["disposition"]["attached_pic"] == 0, "artwork is unsupported");
+        match stream["codec_type"].as_str() {
+            Some("video") => {
+                videos += 1;
+                let w = stream["width"].as_u64().context("missing width")?;
+                let h = stream["height"].as_u64().context("missing height")?;
+                ensure!((2..=8192).contains(&w) && (2..=8192).contains(&h)
+                    && w % 2 == 0 && h % 2 == 0, "expected even bounded geometry");
+                ensure!(stream["sample_aspect_ratio"] == "1:1" && stream["field_order"] == "progressive"
+                    && stream["color_space"] == "bt709" && stream["color_transfer"] == "bt709"
+                    && stream["color_primaries"] == "bt709" && stream["color_range"] == "tv"
+                    && stream["tags"]["rotate"].is_null()
+                    && stream.get("side_data_list").is_none_or(|list| list.as_array().is_some_and(Vec::is_empty)),
+                    "unsupported color, rotation, interlace or side data");
+                ensure!(number(&stream["nb_read_frames"])? > 0, "empty video");
+                if candidate {
+                    ensure!(stream["codec_name"] == "hevc" && stream["codec_tag_string"] == "hvc1"
+                        && stream["pix_fmt"] == preset.output_format(), "unexpected HEVC representation");
+                } else {
+                    ensure!(matches!(stream["codec_name"].as_str(), Some("hevc" | "h264"))
+                        && (stream["pix_fmt"] == "yuv420p" || (stream["pix_fmt"] == "yuv420p10le"
+                        && preset.output_format() == "yuv420p10le")), "unsupported source codec or depth loss");
+                }
+            }
+            Some("audio") => ensure!(stream["codec_name"] == "aac", "only AAC copy supported"),
+            Some("subtitle") => ensure!(stream["codec_name"] == "mov_text", "only mov_text copy supported"),
+            _ => bail!("unmapped stream class"),
+        }
+    }
+    ensure!(videos == 1 && !report.packets.is_empty(), "one video with packet evidence required");
+    for packet in &report.packets {
+        ensure!(packet.stream_index < report.streams.len() && packet.data_hash.starts_with("SHA256:")
+            && packet.data_hash.len() == 71, "invalid packet evidence");
+    }
+    Ok(())
+}
+
+fn tags(before: &Value, after: &Value) -> Result<()> {
+    if let Some(tags) = before["tags"].as_object() {
+        for (name, value) in tags {
+            if !matches!(name.as_str(), "encoder" | "major_brand" | "minor_version" | "compatible_brands" | "vendor_id") {
+                ensure!(after["tags"].get(name.as_str()) == Some(value), "source tag changed: {name}");
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn compare(before: &Probe, after: &Probe) -> Result<u64> {
+    ensure!(before.streams.len() == after.streams.len(), "stream count changed");
+    tags(&before.format, &after.format)?;
+    let mut frames = 0;
+    for (index, (source, encoded)) in before.streams.iter().zip(&after.streams).enumerate() {
+        ensure!(source["codec_type"] == encoded["codec_type"] && source["disposition"] == encoded["disposition"],
+            "stream order or disposition changed");
+        tags(source, encoded)?;
+        let video = source["codec_type"] == "video";
+        if video {
+            frames = number(&source["nb_read_frames"])?;
+            ensure!(number(&encoded["nb_read_frames"])? == frames && source["width"] == encoded["width"]
+                && source["height"] == encoded["height"], "frame count or geometry changed");
+            let duration = |s: &Value| seconds(s["duration"].as_str().context("missing video duration")?);
+            ensure!((duration(source)? - duration(encoded)?).abs() <= 0.001, "duration changed");
+        } else {
+            for field in ["codec_name", "channels", "sample_rate", "channel_layout"] {
+                ensure!(source[field] == encoded[field], "copied stream parameters changed");
+            }
+        }
+        // Encoder reordering can change video DTS. Compare sorted presentation times.
+        let timeline = |p: &Probe| -> Result<Vec<(i64, String)>> {
+            let mut points = Vec::new();
+            for packet in p.packets.iter().filter(|packet| packet.stream_index == index) {
+                let micros = (seconds(&packet.pts_time)? * 1_000_000.0).round() as i64;
+                points.push((micros, if video { String::new() } else { packet.data_hash.clone() }));
+            }
+            points.sort();
+            Ok(points)
+        };
+        let left = timeline(before)?;
+        let right = timeline(after)?;
+        ensure!(!left.is_empty() && left.len() == right.len(), "packet count changed");
+        for ((t, a), (u, b)) in left.iter().zip(&right) {
+            ensure!(t.abs_diff(*u) <= 1000 && a == b, "timestamps or copied packet bytes changed");
+        }
+    }
+    Ok(frames)
+}

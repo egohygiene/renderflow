@@ -4,6 +4,7 @@
 //! module and are owned by Aniflow.
 
 mod handbrake;
+pub mod hevc;
 
 pub use handbrake::{
     execute_handbrake, execute_handbrake_with_progress, plan_handbrake,
