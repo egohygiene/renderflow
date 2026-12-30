@@ -148,3 +148,23 @@ commands or credentials travel over the pipe. A terminal is rejected.
 The supervisor should wait for cooperative cleanup before forced termination.
 The child can already have published when cancellation arrives. Inspect the
 result as described above. Library callers keep supplying their own token.
+
+## Disposable native software checks
+
+Run these from the Renderflow checkout with trusted FFmpeg and ffprobe on
+PATH. They need lavfi, libx264, a 10-bit libx265 build, AAC, ALAC, SRT and
+mov_text. Each test generates its own two-second sources in a new private
+temporary directory. No original video, network service or GPU is required.
+
+```sh
+cargo test --locked --package renderflow --lib video::hevc::native -- --ignored --test-threads=1
+```
+
+The first case checks preservation of two different AAC tracks, timed text
+and metadata, then attempts to reuse the occupied output. The rejection
+cases inspect the generated source and require a specific refusal for
+321×241 video or ALAC in MP4. The interruption case cancels after observing
+the private candidate. A missed cancellation window fails that check.
+All three inspect source identity, destination state and staging cleanup.
+These opt-in tests are separate from Mac hardware evidence and from
+the default unit tests.
