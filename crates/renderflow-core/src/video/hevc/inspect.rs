@@ -205,6 +205,12 @@ pub struct Measurements {
     pub width: u64,
     pub height: u64,
     pub source_pixel_format: String,
+    pub sample_aspect_ratio: String,
+    pub field_order: String,
+    pub color_space: String,
+    pub color_transfer: String,
+    pub color_primaries: String,
+    pub color_range: String,
     pub source_duration_us: u64,
     pub output_duration_us: u64,
     pub preserved_tags: usize,
@@ -287,10 +293,16 @@ pub(super) fn measure(before: &Probe, after: &Probe) -> Result<(u64, Measurement
         });
     }
     let video = before.streams.iter().find(|s| s["codec_type"] == "video").context("missing video")?;
+    let field = |key: &str| -> Result<String> {
+        Ok(video[key].as_str().context("missing admitted video field")?.to_owned())
+    };
     Ok((frames, Measurements {
         width:video["width"].as_u64().context("missing width")?,
         height:video["height"].as_u64().context("missing height")?,
-        source_pixel_format:video["pix_fmt"].as_str().context("missing input format")?.into(),
+        source_pixel_format:field("pix_fmt")?,
+        sample_aspect_ratio:field("sample_aspect_ratio")?, field_order:field("field_order")?,
+        color_space:field("color_space")?, color_transfer:field("color_transfer")?,
+        color_primaries:field("color_primaries")?, color_range:field("color_range")?,
         source_duration_us, output_duration_us, preserved_tags, tracks,
     }))
 }

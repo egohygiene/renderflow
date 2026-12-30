@@ -949,6 +949,8 @@ pub enum VideoCommands {
         output: String,
         #[arg(long, value_name = "SHA256")]
         expect_source_sha256: String,
+        #[arg(long, default_value = "1", value_parser = ["1", "2"])]
+        receipt_version: String,
         #[arg(long, value_name = "JSON")]
         preset_json: String,
         #[arg(long, default_value = "json", value_parser = ["json"])]

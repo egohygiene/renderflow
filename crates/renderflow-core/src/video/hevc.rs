@@ -11,6 +11,7 @@ mod inspect;
 mod local;
 mod readiness;
 pub use readiness::{probe_encoder, EncoderReadiness};
+pub use inspect::{Measurements, Track};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "id", deny_unknown_fields)]
@@ -132,16 +133,52 @@ pub struct CandidateCheck {
 /// Exercise one approved route on a local file. The caller supplies no process arguments.
 /// Both success and failure discard the candidate. No release or host-wide qualification.
 pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
-    execute(source, preset, None, cancel)
+    execute(source, preset, None, cancel).map(|(receipt, _)| receipt)
 }
 
 /// Retain one validated MP4 without replacing any existing name. The expected
 /// digest must come from the explicitly selected source.
 pub fn encode_file(source: &Path, output: &Path, expected: &str, preset: Preset,
                    cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
+    export_checked(source, output, expected, preset, cancel).map(|(receipt, _)| receipt)
+}
+
+fn export_checked(source: &Path, output: &Path, expected: &str, preset: Preset,
+                  cancel: &ProcessCancellationToken) -> Result<(CandidateCheck, Measurements)> {
     ensure!(expected.len() == 64 && expected.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
         "expected lowercase source SHA-256");
     execute(source, preset, Some((output, expected)), cancel)
+}
+
+/// Opt-in v2 receipt. Each track's vector position is its zero-based stream index.
+#[derive(Debug, Serialize)]
+pub struct MeasuredExport {
+    #[serde(flatten)]
+    pub receipt: CandidateCheck,
+    pub measurements: Measurements,
+    pub encoder: &'static str,
+    pub input_pixel_format: &'static str,
+    pub host_os: &'static str,
+    pub host_arch: &'static str,
+    pub fallback: &'static str,
+    pub release_qualified: bool,
+}
+
+fn detailed(mut receipt: CandidateCheck, measurements: Measurements) -> MeasuredExport {
+    receipt.schema = "renderflow.hevc-export/v2";
+    let (encoder, input_pixel_format) = readiness::requirements(receipt.preset);
+    MeasuredExport {
+        receipt, measurements, encoder, input_pixel_format, host_os:std::env::consts::OS,
+        host_arch:std::env::consts::ARCH, fallback:"none", release_qualified:false,
+    }
+}
+
+/// Publish to a new local name through the same validated commit point as v1.
+/// Only the report changes. Never re-encode to upgrade existing evidence.
+pub fn encode_file_measured(source: &Path, output: &Path, expected: &str, preset: Preset,
+                            cancel: &ProcessCancellationToken) -> Result<MeasuredExport> {
+    let (receipt, measurements) = export_checked(source, output, expected, preset, cancel)?;
+    Ok(detailed(receipt, measurements))
 }
 
 struct Tools {
@@ -169,7 +206,7 @@ fn select_tools(cancel: &ProcessCancellationToken) -> Result<Tools> {
 }
 
 fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
-           cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
+           cancel: &ProcessCancellationToken) -> Result<(CandidateCheck, Measurements)> {
     ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
     let encoder = preset.encoder()?;
     if matches!(preset, Preset::Mac { .. }) && !cfg!(target_os = "macos") {
@@ -212,7 +249,7 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
     let before_validation = local::regular_digest(&candidate)?;
     let after = inspect::probe(&ffprobe, &candidate, cancel)?;
     inspect::admit(&after, preset, true)?;
-    let (frames, _measurements) = inspect::measure(&before, &after)?;
+    let (frames, measurements) = inspect::measure(&before, &after)?;
     run(&ffmpeg, strings(&["-v", "error", "-nostdin", "-xerror", "-err_detect", "explode",
         "-protocol_whitelist", "file", "-f", "mov", "-i", path_text(&candidate)?,
         "-map", "0:v", "-map", "0:a?", "-f", "null", "-"]), cancel, 900)?;
@@ -228,7 +265,7 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
         local::publish(&candidate, path, &candidate_sha256, cancel)?;
     }
     work.close().context("staging cleanup failed, inspect the selected output before retry")?;
-    Ok(CandidateCheck {
+    Ok((CandidateCheck {
         schema: if output.is_some() { "renderflow.hevc-export/v1" } else { "renderflow.hevc-candidate-check/v1" },
         preset, ffmpeg: encoder_version, ffmpeg_sha256, ffprobe_sha256,
         source: source.to_owned(), output,
@@ -236,7 +273,7 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
         ffprobe: probe_version, source_sha256: original, candidate_sha256, argv_sha256,
         frames, streams: before.streams.len(), decoded_pixel_format: preset.output_format(),
         published: export.is_some(),
-    })
+    }, measurements))
 }
 
 #[cfg(test)]

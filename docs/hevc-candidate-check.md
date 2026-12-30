@@ -103,3 +103,20 @@ leaves the destination unused. The link commits the file. A subsequent
 readback or cleanup failure may leave a complete output. Preserve it for
 inspection and select another name before retrying. Forced termination
 can also leave temporary files. The checks confer no host qualification.
+
+## Retain measurements
+
+Add `--receipt-version 2` to `video encode-hevc` for
+`renderflow.hevc-export/v2`, or call `encode_file_measured` through
+the SDK. The default stays v1. Both versions perform a single encode,
+verification and exclusive link. Neither upgrades or replaces a file.
+Select the version before approving the job.
+
+Version 2 adds the host OS and architecture, encoder, input format,
+fallback policy and measured comparison. The measurements retain the
+source representation and admitted geometry and color, both container
+durations in microseconds, preserved tag count, and a track per stream
+in source order. Each track records codecs, packet count, maximum
+presentation-time difference and maximum checked duration difference.
+Subtitle start, length and end must all pass. Tag values and packet
+contents are excluded. Keep paths and tool identities private.

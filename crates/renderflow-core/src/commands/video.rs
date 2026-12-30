@@ -50,9 +50,21 @@ fn hevc_cancellation() -> Result<crate::process::ProcessCancellationToken> {
 }
 
 pub fn encode_hevc(input: &str, output: &str, expected: &str, preset_json: &str, format: &str) -> Result<()> {
+    encode_hevc_version(input, output, expected, preset_json, format, "1")
+}
+
+pub fn encode_hevc_version(input: &str, output: &str, expected: &str, preset_json: &str,
+                           format: &str, receipt_version: &str) -> Result<()> {
+    anyhow::ensure!(matches!(receipt_version, "1" | "2"), "unsupported HEVC receipt version");
     anyhow::ensure!(format == "json", "HEVC exports require JSON");
     let preset = hevc_preset(preset_json)?;
     let token = hevc_cancellation()?;
+    if receipt_version == "2" {
+        let result = crate::video::hevc::encode_file_measured(
+            std::path::Path::new(input), std::path::Path::new(output), expected, preset, &token,
+        )?;
+        return emit(&result, format);
+    }
     let result = crate::video::hevc::encode_file(
         std::path::Path::new(input), std::path::Path::new(output), expected, preset, &token,
     )?;
