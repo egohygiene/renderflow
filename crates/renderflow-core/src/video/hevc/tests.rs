@@ -147,7 +147,7 @@ fn subtitle_packets_with_the_same_time_retain_source_order() -> Result<()> {
         }));
         for label in ["a", "b"] {
             v["packets"].as_array_mut().context("packets")?.push(json!({
-                "stream_index":2,"pts_time":"0","data_hash":format!("SHA256:{}", label.repeat(64))
+                "stream_index":2,"pts_time":"0","duration_time":"0.25","data_hash":format!("SHA256:{}", label.repeat(64))
             }));
         }
     }
@@ -213,5 +213,71 @@ fn dangling_output_links_remain_owned_by_the_original_writer() -> Result<()> {
     assert!(local::destination(&link).is_err());
     assert_eq!(fs::read_link(&link)?, missing);
     assert!(!missing.exists());
+    Ok(())
+}
+
+#[test]
+fn ordered_multi_track_evidence_and_caption_ends_are_checked() -> Result<()> {
+    let mut input = probe(false);
+    let mut output = probe(true);
+    for value in [&mut input, &mut output] {
+        value["format"]["tags"] = json!({"title":"private title","encoder":"muxer"});
+        let mut audio = value["streams"][1].clone();
+        audio["index"] = json!(2);
+        let streams = value["streams"].as_array_mut().context("streams")?;
+        streams.push(audio);
+        streams.push(json!({"index":3, "codec_type":"subtitle", "codec_name":"mov_text",
+            "disposition":{"attached_pic":0}, "tags":{"language":"eng"}}));
+        let packets = value["packets"].as_array_mut().context("packets")?;
+        packets.push(json!({"stream_index":2, "pts_time":"0", "data_hash":format!("SHA256:{}", "c".repeat(64))}));
+        packets.push(json!({"stream_index":3, "pts_time":"0.1", "duration_time":"0.3",
+            "data_hash":format!("SHA256:{}", "d".repeat(64))}));
+    }
+    let before = serde_json::from_value(input)?;
+    inspect::admit(&before, software(), false)?;
+    let after = serde_json::from_value(output.clone())?;
+    inspect::admit(&after, software(), true)?;
+    let (_, measured) = inspect::measure(&before, &after)?;
+    assert_eq!(measured.preserved_tags, 2);
+    assert_eq!(measured.tracks.len(), 4);
+    assert_eq!(measured.tracks[3].source_codec, "mov_text");
+    assert!(!serde_json::to_string(&measured)?.contains("private title"));
+    for (start, duration) in [("0.1","0.302"), ("0.1009","0.3009")] {
+        let mut altered = output.clone();
+        altered["packets"][3]["pts_time"] = json!(start);
+        altered["packets"][3]["duration_time"] = json!(duration);
+        assert!(inspect::measure(&before, &serde_json::from_value(altered)?).is_err());
+    }
+    let mut dropped = output.clone();
+    dropped["streams"][3]["tags"] = json!({});
+    assert!(inspect::measure(&before, &serde_json::from_value(dropped)?).is_err());
+    output["packets"][3].as_object_mut().context("packet")?.remove("duration_time");
+    assert!(inspect::admit(&serde_json::from_value(output)?, software(), true).is_err());
+    Ok(())
+}
+
+#[test]
+fn reject_unsupported_mapping_before_encoding() -> Result<()> {
+    let mut second = probe(false);
+    let mut copy = second["streams"][0].clone();
+    copy["index"] = json!(2);
+    second["streams"].as_array_mut().context("streams")?.push(copy);
+    second["packets"].as_array_mut().context("packets")?.push(json!({
+        "stream_index":2,"pts_time":"0","data_hash":format!("SHA256:{}", "e".repeat(64))
+    }));
+    assert!(inspect::admit(&serde_json::from_value(second)?, software(), false).is_err());
+    for (field, changed) in [
+        ("codec_type",json!("data")), ("codec_type",json!("attachment")),
+        ("disposition",json!({"attached_pic":1})), ("sample_aspect_ratio",json!("8:9")),
+        ("side_data_list",json!([{"rotation":90}])), ("height",json!(719)),
+        ("tags",json!(["untagged"])),
+    ] {
+        let mut input = probe(false);
+        input["streams"][0][field] = changed;
+        assert!(inspect::admit(&serde_json::from_value(input)?, software(), false).is_err());
+    }
+    let mut input = probe(false);
+    input["chapters"] = json!([{"start_time":"0"}]);
+    assert!(inspect::admit(&serde_json::from_value(input)?, software(), false).is_err());
     Ok(())
 }

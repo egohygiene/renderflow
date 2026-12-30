@@ -194,7 +194,7 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
     let before_validation = local::regular_digest(&candidate)?;
     let after = inspect::probe(&ffprobe, &candidate, cancel)?;
     inspect::admit(&after, preset, true)?;
-    let frames = inspect::compare(&before, &after)?;
+    let (frames, _measurements) = inspect::measure(&before, &after)?;
     run(&ffmpeg, strings(&["-v", "error", "-nostdin", "-xerror", "-err_detect", "explode",
         "-protocol_whitelist", "file", "-f", "mov", "-i", path_text(&candidate)?,
         "-map", "0:v", "-map", "0:a?", "-f", "null", "-"]), cancel, 900)?;
