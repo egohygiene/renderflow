@@ -482,6 +482,9 @@ pub fn run_cli(cli: Cli) -> Result<()> {
             VideoCommands::EncodeHevc { input, output, expect_source_sha256, preset_json, format } => {
                 commands::video::encode_hevc(&input, &output, &expect_source_sha256, &preset_json, &format)?
             }
+            VideoCommands::ProbeHevc { preset_json, format } => {
+                commands::video::probe_hevc(&preset_json, &format)?
+            }
             VideoCommands::CheckHevc { input, preset_json, format } => {
                 commands::video::check_hevc(&input, &preset_json, &format)?
             }

@@ -9,6 +9,8 @@ use crate::toolchain::ToolRegistry;
 
 mod inspect;
 mod local;
+mod readiness;
+pub use readiness::{probe_encoder, EncoderReadiness};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "id", deny_unknown_fields)]
@@ -142,6 +144,30 @@ pub fn encode_file(source: &Path, output: &Path, expected: &str, preset: Preset,
     execute(source, preset, Some((output, expected)), cancel)
 }
 
+struct Tools {
+    ffmpeg: String,
+    ffprobe: String,
+    ffmpeg_sha256: String,
+    ffprobe_sha256: String,
+    encoder_version: String,
+    probe_version: String,
+}
+
+fn select_tools(cancel: &ProcessCancellationToken) -> Result<Tools> {
+    let tools = ToolRegistry::builtins().assess_ids_current(["tool.ffmpeg", "tool.ffprobe"]);
+    let tool = |id: &str| -> Result<(String, String)> {
+        let item = tools.get(id).context("missing video tool registry entry")?;
+        ensure!(item.is_available(), "{id} unavailable");
+        Ok((item.selected_executable.clone().context("missing executable")?,
+            item.version_line.clone().context("missing tool version")?))
+    };
+    let (ffmpeg, encoder_version) = tool("tool.ffmpeg")?;
+    let (ffprobe, probe_version) = tool("tool.ffprobe")?;
+    let (ffmpeg, ffmpeg_sha256) = local::executable(&ffmpeg, &encoder_version, cancel)?;
+    let (ffprobe, ffprobe_sha256) = local::executable(&ffprobe, &probe_version, cancel)?;
+    Ok(Tools { ffmpeg, ffprobe, ffmpeg_sha256, ffprobe_sha256, encoder_version, probe_version })
+}
+
 fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
            cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
     ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
@@ -167,17 +193,9 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
     let snapshot = work.path().join("source.mp4");
     fs::copy(source, &snapshot)?;
     ensure!(local::regular_digest(&snapshot)? == original, "source changed during snapshot");
-    let tools = ToolRegistry::builtins().assess_ids_current(["tool.ffmpeg", "tool.ffprobe"]);
-    let tool = |id: &str| -> Result<(String, String)> {
-        let item = tools.get(id).context("missing video tool registry entry")?;
-        ensure!(item.is_available(), "{id} unavailable");
-        Ok((item.selected_executable.clone().context("missing executable")?,
-            item.version_line.clone().context("missing tool version")?))
-    };
-    let (ffmpeg, encoder_version) = tool("tool.ffmpeg")?;
-    let (ffprobe, probe_version) = tool("tool.ffprobe")?;
-    let (ffmpeg, ffmpeg_sha256) = local::executable(&ffmpeg, &encoder_version, cancel)?;
-    let (ffprobe, ffprobe_sha256) = local::executable(&ffprobe, &probe_version, cancel)?;
+    let Tools { ffmpeg, ffprobe, ffmpeg_sha256, ffprobe_sha256, encoder_version, probe_version } =
+        select_tools(cancel)?;
+    readiness::require_pixel_format(&ffmpeg, preset, cancel)?;
     let before = inspect::probe(&ffprobe, &snapshot, cancel)?;
     inspect::admit(&before, preset, false)?;
     let mut smoke = strings(&["-nostdin", "-v", "error", "-xerror", "-f", "lavfi", "-i",

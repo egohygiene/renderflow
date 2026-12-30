@@ -1,5 +1,31 @@
 # Check a disposable HEVC encode
 
+## Test one encoder without a source
+
+Run these commands from a trusted checkout with the selected FFmpeg and
+ffprobe on an absolute PATH. The diagnostic uses a temporary MP4 only.
+
+~~~sh
+cargo build --locked --package renderflow-cli --bin renderflow
+./target/debug/renderflow video probe-hevc --preset-json '{"id":"hevc-software-quality","version":1}' --format json
+./target/debug/renderflow video probe-hevc --preset-json '{"id":"hevc-macos-quality","version":1,"pixel_format":"p010le"}' --format json
+~~~
+
+Read `status` in `renderflow.hevc-readiness/v1`. A completed diagnostic can
+report `unavailable`. The reason identifies an unsupported host, missing
+tools, unavailable encoder or pixel format, failed initialization, failed
+sample validation or changed tools. Cancellation and cleanup errors fail
+the command. No route changes the requested encoder. Test `nv12` separately.
+
+A ready response requires the encoder help to advertise the exact input
+pixel format, two generated frames encoded with the requested controls,
+and a checked, decoded hvc1 MP4. The toolchain hashes and host identify
+this trial. A 320×240 sample can fail on a host that supports other sizes.
+This tests initialization on this sample. It cannot measure perceptual
+quality, promise support for a particular master or qualify a release.
+
+## Check a selected input
+
 Build the command with `cargo build --locked -p renderflow-cli`. Use a
 disposable synthetic MP4 and its canonical absolute path. The command returns
 one `renderflow.hevc-candidate-check/v1` JSON report on success. The CLI
