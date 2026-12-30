@@ -313,3 +313,55 @@ fn v2_is_opt_in_and_serializes_actual_comparisons() -> Result<()> {
     assert_eq!(v2["measurements"]["color_primaries"], "bt709");
     Ok(())
 }
+
+#[test]
+fn interrupted_or_failed_encode_discards_only_its_stage() -> Result<()> {
+    for interrupt in [false, true] {
+        let root = tempfile::tempdir()?;
+        let parent = root.path().canonicalize()?;
+        let original = parent.join("original 夢.mp4");
+        let sibling = parent.join(".renderflow-hevc-other");
+        let output = parent.join("output.mp4");
+        fs::write(&original, vec![17; 300_000])?;
+        fs::create_dir(&sibling)?;
+        fs::write(sibling.join("keep"), b"unrelated")?;
+        let before = local::regular_digest(&original)?;
+        let token = ProcessCancellationToken::new();
+        let mut touched = None;
+        let result: Result<()> = local::with_stage(Some(&parent), &token, |stage| {
+            touched = Some(stage.to_owned());
+            let snapshot = stage.join("source.mp4");
+            local::snapshot(&original, &snapshot, &token)?;
+            assert_eq!(local::regular_digest(&snapshot)?, before);
+            let partial = stage.join("candidate.mp4");
+            fs::write(&partial, b"incomplete")?;
+            if !interrupt { anyhow::bail!("simulated child failure"); }
+            token.cancel();
+            assert!(local::snapshot(&original, &stage.join("again"), &token).is_err());
+            local::publish(&partial, &output, &local::regular_digest(&partial)?, &token)
+        });
+        assert!(result.is_err());
+        assert!(!touched.expect("created private stage").exists());
+        assert!(!output.exists());
+        assert_eq!(local::regular_digest(&original)?, before);
+        assert_eq!(fs::read(sibling.join("keep"))?, b"unrelated");
+        assert_eq!(fs::read_dir(parent)?.count(), 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn successful_stage_cleanup_keeps_the_exclusive_link() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let parent = root.path().canonicalize()?;
+    let output = parent.join("kept 夢.mp4");
+    let token = ProcessCancellationToken::new();
+    local::with_stage(Some(&parent), &token, |stage| {
+        let candidate = stage.join("candidate.mp4");
+        fs::write(&candidate, b"verified bytes")?;
+        local::publish(&candidate, &output, &local::regular_digest(&candidate)?, &token)
+    })?;
+    assert_eq!(fs::read_dir(parent)?.count(), 1);
+    assert_eq!(fs::read(output)?, b"verified bytes");
+    Ok(())
+}

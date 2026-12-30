@@ -120,3 +120,17 @@ in source order. Each track records codecs, packet count, maximum
 presentation-time difference and maximum checked duration difference.
 Subtitle start, length and end must all pass. Tag values and packet
 contents are excluded. Keep paths and tool identities private.
+
+### Staging and interruption
+
+Each operation owns one private `.renderflow-hevc-*` directory. Exports
+stage beside the destination to support exclusive hard-link publication.
+The source snapshot uses bounded chunks and observes cancellation between
+reads. On handled failures, including a cancelled encoder, the provider
+explicitly closes the stage and reports cleanup errors. It never searches for
+or removes a sibling directory. The final link remains the commit point.
+
+An abrupt kill, host shutdown or I/O failure can leave private staging files.
+Inspect the chosen destination before retrying. If publication already
+happened, keep the file for reconciliation. No cancellation result authorizes
+deletion or replacement of that file.

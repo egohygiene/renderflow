@@ -5,6 +5,62 @@ use anyhow::{bail, ensure, Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+// Always inspect close(), including on validation failure and cancellation.
+// The only path removed is our privately created staging directory.
+pub(super) fn with_stage<T>(
+    parent: Option<&Path>,
+    cancel: &ProcessCancellationToken,
+    action: impl FnOnce(&Path) -> Result<T>,
+) -> Result<T> {
+    ensure!(!cancel.is_cancelled(), "HEVC staging cancelled");
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".renderflow-hevc-");
+    let work = match parent {
+        Some(dir) => builder.tempdir_in(dir)?,
+        None => builder.tempdir()?,
+    };
+    let result = (|| {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(work.path(), fs::Permissions::from_mode(0o700))?;
+        }
+        let root = work.path().canonicalize()?;
+        ensure!(!cancel.is_cancelled(), "HEVC staging cancelled");
+        action(&root)
+    })();
+    match (result, work.close()) {
+        (result, Ok(())) => result,
+        (Err(cause), Err(cleanup)) => Err(cause.context(format!(
+            "HEVC staging cleanup also failed ({cleanup}), inspect before retry"
+        ))),
+        (Ok(_), Err(cleanup)) => Err(cleanup).context(
+            "HEVC staging cleanup failed, inspect the selected output before retry"
+        ),
+    }
+}
+
+pub(super) fn snapshot(source: &Path, target: &Path, cancel: &ProcessCancellationToken) -> Result<()> {
+    use std::io::{Read, Write};
+    ensure!(!cancel.is_cancelled(), "HEVC snapshot cancelled");
+    let mut input = fs::File::open(source)?;
+    let meta = input.metadata()?;
+    ensure!(meta.is_file() && (1..=1_073_741_824).contains(&meta.len()), "invalid snapshot source");
+    let mut output = fs::File::create_new(target)?;
+    let mut buffer = vec![0_u8; 128 * 1024];
+    let mut copied = 0_u64;
+    loop {
+        ensure!(!cancel.is_cancelled(), "HEVC snapshot cancelled");
+        let count = input.read(&mut buffer)?;
+        if count == 0 { break; }
+        copied += u64::try_from(count)?;
+        ensure!(copied <= meta.len(), "source grew during snapshot");
+        output.write_all(&buffer[..count])?;
+    }
+    ensure!(copied == meta.len(), "source shortened during snapshot");
+    Ok(())
+}
+
 pub(super) fn regular_digest(path: &Path) -> Result<String> {
     let info = fs::symlink_metadata(path)?;
     ensure!(info.is_file() && (1..=1_073_741_824).contains(&info.len()), "expected bounded regular file");

@@ -125,15 +125,10 @@ pub fn probe_encoder(preset: Preset, cancel: &ProcessCancellationToken) -> Resul
         ffmpeg:tools.encoder_version.clone(), ffprobe:tools.probe_version.clone(),
         ffmpeg_sha256:tools.ffmpeg_sha256.clone(), ffprobe_sha256:tools.ffprobe_sha256.clone(),
     });
-    let work = tempfile::tempdir()?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(work.path(), std::fs::Permissions::from_mode(0o700))?;
-    }
-    let file = work.path().canonicalize()?.join("check.mp4");
-    let observed = sample(&tools, preset, &file, cancel, &mut report.reason);
-    work.close()?;
+    // An encoder refusal is a structured outcome. A cleanup error is fatal.
+    let observed = local::with_stage(None, cancel, |stage| {
+        Ok(sample(&tools, preset, &stage.join("check.mp4"), cancel, &mut report.reason))
+    })?;
     ensure!(!cancel.is_cancelled(), "HEVC probe cancelled");
     if let Ok(verified) = observed {
         report.sample = Some(verified);
