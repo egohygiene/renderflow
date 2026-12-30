@@ -1,6 +1,6 @@
 use super::{path_text, run, strings, Preset, ProcessCancellationToken};
 use anyhow::{bail, ensure, Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{fs, io::{Read, Seek, SeekFrom}, path::Path};
 
@@ -56,6 +56,7 @@ pub(super) struct Probe {
 struct Packet {
     stream_index: usize,
     pts_time: String,
+    duration_time: Option<String>,
     data_hash: String,
 }
 
@@ -64,7 +65,7 @@ pub(super) fn probe(tool: &str, file: &Path, token: &ProcessCancellationToken) -
         "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
         "-show_streams", "-show_chapters", "-show_format", "-count_frames",
         "-show_packets", "-show_data_hash", "sha256", "-show_entries",
-        "packet=stream_index,pts_time,data_hash:stream:stream_tags:stream_disposition:stream_side_data:chapter:format:format_tags",
+        "packet=stream_index,pts_time,duration_time,data_hash:stream:stream_tags:stream_disposition:stream_side_data:chapter:format:format_tags",
         "-of", "json", "-i", path_text(file)?,
     ]);
     Ok(serde_json::from_slice(&run(tool, args, token, 900)?)?)
@@ -96,17 +97,29 @@ pub(super) fn admit(report: &Probe, preset: Preset, candidate: bool) -> Result<(
     ensure!(report.chapters.is_empty() && (1..=16).contains(&report.streams.len()), "unsupported chapters or stream count");
     ensure!(report.format["format_name"].as_str().is_some_and(|s| s.split(',').any(|x| x == "mp4")), "expected MP4");
     positive_duration(&report.format)?;
+    for item in std::iter::once(&report.format).chain(&report.streams) {
+        if let Some(tags) = item.get("tags") {
+            ensure!(tags.as_object().is_some_and(|map| map.values().all(Value::is_string)),
+                "malformed metadata evidence");
+        }
+    }
     let mut packet_counts = vec![0_u64; report.streams.len()];
     for packet in &report.packets {
         ensure!(valid_hash(&packet.data_hash), "invalid packet digest");
         seconds(&packet.pts_time)?;
         *packet_counts.get_mut(packet.stream_index).context("unknown packet stream")? += 1;
+        if report.streams[packet.stream_index]["codec_type"] == "subtitle" {
+            subtitle_duration(packet)?;
+        }
     }
     let mut videos = 0;
     for (index, stream) in report.streams.iter().enumerate() {
         ensure!(stream["index"].as_u64() == Some(index as u64), "non-contiguous stream indices");
         ensure!(stream["disposition"]["attached_pic"] == 0, "artwork is unsupported");
         ensure!(packet_counts[index] > 0, "missing stream packets");
+        if let Some(hash) = stream.get("extradata_hash") {
+            ensure!(hash.as_str().is_some_and(valid_hash), "invalid codec configuration digest");
+        }
         match stream["codec_type"].as_str() {
             Some("video") => {
                 videos += 1;
@@ -147,36 +160,81 @@ pub(super) fn admit(report: &Probe, preset: Preset, candidate: bool) -> Result<(
     Ok(())
 }
 
-fn tags(before: &Value, after: &Value) -> Result<()> {
+fn subtitle_duration(packet: &Packet) -> Result<u64> {
+    let duration = seconds(packet.duration_time.as_deref().context("missing subtitle duration")?)?;
+    ensure!(duration >= 0.0, "negative subtitle duration");
+    Ok((duration * 1_000_000.0).round() as u64)
+}
+
+fn duration_us(value: &Value) -> Result<u64> {
+    let us = (positive_duration(value)? * 1_000_000.0).round() as u64;
+    ensure!(us > 0, "sub-microsecond duration");
+    Ok(us)
+}
+
+fn tags(before: &Value, after: &Value) -> Result<usize> {
+    let mut retained = 0;
     if let Some(tags) = before["tags"].as_object() {
         for (name, value) in tags {
             if !matches!(name.as_str(), "encoder" | "major_brand" | "minor_version" | "compatible_brands" | "vendor_id") {
                 ensure!(after["tags"].get(name.as_str()) == Some(value), "source tag changed: {name}");
+                retained += 1;
             }
         }
     }
-    Ok(())
+    Ok(retained)
 }
 
+#[derive(Debug, Serialize)]
+pub struct Track {
+    pub source_codec: String,
+    pub output_codec: String,
+    pub packets: usize,
+    pub max_pts_delta_us: u64,
+    pub max_duration_delta_us: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Measurements {
+    pub width: u64,
+    pub height: u64,
+    pub source_pixel_format: String,
+    pub source_duration_us: u64,
+    pub output_duration_us: u64,
+    pub preserved_tags: usize,
+    pub tracks: Vec<Track>,
+}
+
+#[cfg(test)]
 pub(super) fn compare(before: &Probe, after: &Probe) -> Result<u64> {
+    Ok(measure(before, after)?.0)
+}
+
+// Call after both probes pass admission. Keep ordered measurements and tag
+// counts, never copy private metadata values or packet contents into receipts.
+pub(super) fn measure(before: &Probe, after: &Probe) -> Result<(u64, Measurements)> {
     ensure!(before.streams.len() == after.streams.len(), "stream count changed");
-    ensure!((positive_duration(&before.format)? - positive_duration(&after.format)?).abs() <= 0.001,
-        "container duration changed");
-    tags(&before.format, &after.format)?;
+    let source_duration_us = duration_us(&before.format)?;
+    let output_duration_us = duration_us(&after.format)?;
+    ensure!(source_duration_us.abs_diff(output_duration_us) <= 1000, "container duration changed");
+    let mut preserved_tags = tags(&before.format, &after.format)?;
+    let mut tracks = Vec::new();
     let mut frames = 0;
     for (index, (source, encoded)) in before.streams.iter().zip(&after.streams).enumerate() {
         ensure!(source["codec_type"] == encoded["codec_type"] && source["disposition"] == encoded["disposition"],
             "stream order or disposition changed");
-        tags(source, encoded)?;
+        preserved_tags += tags(source, encoded)?;
         let video = source["codec_type"] == "video";
         if video {
             frames = number(&source["nb_read_frames"])?;
             ensure!(number(&encoded["nb_read_frames"])? == frames && source["width"] == encoded["width"]
                 && source["height"] == encoded["height"], "frame count or geometry changed");
         }
-        if video || source["codec_type"] == "audio" {
-            ensure!((positive_duration(source)? - positive_duration(encoded)?).abs() <= 0.001,
-                "stream duration changed");
+        let subtitle = source["codec_type"] == "subtitle";
+        let mut max_duration_delta_us = 0;
+        if !subtitle || source.get("duration").is_some() || encoded.get("duration").is_some() {
+            max_duration_delta_us = duration_us(source)?.abs_diff(duration_us(encoded)?);
+            ensure!(max_duration_delta_us <= 1000, "stream duration changed");
         }
         if !video {
             for field in ["codec_name", "codec_tag_string", "profile", "channels", "sample_rate",
@@ -186,11 +244,12 @@ pub(super) fn compare(before: &Probe, after: &Probe) -> Result<u64> {
         }
         // Only video permits encoder reordering. Preserve the original packet order of
         // copied streams, including the order of subtitle packets sharing a timestamp.
-        let timeline = |p: &Probe| -> Result<Vec<(i64, String)>> {
+        let timeline = |p: &Probe| -> Result<Vec<(i64, String, u64)>> {
             let mut points = Vec::new();
             for packet in p.packets.iter().filter(|packet| packet.stream_index == index) {
                 let micros = (seconds(&packet.pts_time)? * 1_000_000.0).round() as i64;
-                points.push((micros, if video { String::new() } else { packet.data_hash.clone() }));
+                let duration = if subtitle { subtitle_duration(packet)? } else { 0 };
+                points.push((micros, if video { String::new() } else { packet.data_hash.clone() }, duration));
             }
             if video {
                 points.sort_unstable_by_key(|point| point.0);
@@ -203,9 +262,29 @@ pub(super) fn compare(before: &Probe, after: &Probe) -> Result<u64> {
         let left = timeline(before)?;
         let right = timeline(after)?;
         ensure!(!left.is_empty() && left.len() == right.len(), "packet count changed");
-        for ((t, a), (u, b)) in left.iter().zip(&right) {
-            ensure!(t.abs_diff(*u) <= 1000 && a == b, "timestamps or copied packet bytes changed");
+        let mut max_pts_delta_us = 0;
+        for ((t, a, duration), (u, b, next_duration)) in left.iter().zip(&right) {
+            max_pts_delta_us = max_pts_delta_us.max(t.abs_diff(*u));
+            max_duration_delta_us = max_duration_delta_us.max(duration.abs_diff(*next_duration));
+            ensure!(max_pts_delta_us <= 1000 && max_duration_delta_us <= 1000 && a == b,
+                "timestamps, subtitle duration or copied packet bytes changed");
+            if subtitle {
+                let end = *t + i64::try_from(*duration)?;
+                let next_end = *u + i64::try_from(*next_duration)?;
+                ensure!(end.abs_diff(next_end) <= 1000, "subtitle end changed");
+            }
         }
+        tracks.push(Track {
+            source_codec:source["codec_name"].as_str().context("missing input codec")?.to_owned(),
+            output_codec:encoded["codec_name"].as_str().context("missing output codec")?.to_owned(),
+            packets:left.len(), max_pts_delta_us, max_duration_delta_us,
+        });
     }
-    Ok(frames)
+    let video = before.streams.iter().find(|s| s["codec_type"] == "video").context("missing video")?;
+    Ok((frames, Measurements {
+        width:video["width"].as_u64().context("missing width")?,
+        height:video["height"].as_u64().context("missing height")?,
+        source_pixel_format:video["pix_fmt"].as_str().context("missing input format")?.into(),
+        source_duration_us, output_duration_us, preserved_tags, tracks,
+    }))
 }

@@ -40,7 +40,9 @@ The check requires one packet per decoded video frame, distinct presentation
 times at microsecond precision, valid SHA-256 packet digests, and packet
 evidence for every stream. Reordered video packets are compared by presentation
 time. Copied audio and subtitle packets must retain their order and payloads,
-including subtitle packets with identical times. Container, video and AAC
+including subtitle packets with identical times. Each mov_text packet needs
+a nonnegative duration. Its start, length and end must independently remain
+within 1 ms of the input. Missing timing fails closed. Container, video and AAC
 durations must agree within 1 ms. Missing AAC rates or channel counts and
 changes to reported codec configuration hashes fail this narrow profile.
 A valid MP4 outside these constraints can still be refused.
