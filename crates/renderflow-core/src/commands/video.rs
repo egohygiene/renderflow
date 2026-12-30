@@ -42,10 +42,39 @@ fn hevc_preset(raw: &str) -> Result<crate::video::hevc::Preset> {
     Ok(serde_json::from_str(raw)?)
 }
 
+// A supervising caller can keep a private, empty pipe open while the CLI
+// works. EOF, a read failure or any byte revokes that caller's lifetime.
+// Never parse commands from stdin or pass it on to the media processes.
+fn watch_hevc_parent(
+    mut reader: impl std::io::Read + Send + 'static,
+    token: crate::process::ProcessCancellationToken,
+) -> Result<std::thread::JoinHandle<()>> {
+    Ok(std::thread::Builder::new()
+        .name("hevc-parent".into())
+        .spawn(move || {
+            let mut byte = [0_u8; 1];
+            loop {
+                match reader.read(&mut byte) {
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                    _ => break,
+                }
+            }
+            token.cancel();
+        })?)
+}
+
 fn hevc_cancellation() -> Result<crate::process::ProcessCancellationToken> {
     let token = crate::process::ProcessCancellationToken::new();
     let signal = token.clone();
     ctrlc::set_handler(move || signal.cancel())?;
+    if let Some(mode) = std::env::var_os("RENDERFLOW_HEVC_PARENT_PIPE") {
+        use std::io::IsTerminal;
+        let input = std::io::stdin();
+        anyhow::ensure!(mode == "1" && !input.is_terminal(), "expected a private HEVC parent pipe");
+        // Deliberately detached. A successful CLI exits while its parent
+        // still holds the writer. Joining here would deadlock both ends.
+        drop(watch_hevc_parent(input, token.clone())?);
+    }
     Ok(token)
 }
 
@@ -88,7 +117,32 @@ pub fn check_hevc(input: &str, preset_json: &str, format: &str) -> Result<()> {
 
 #[cfg(test)]
 mod hevc_arguments {
-    use super::hevc_preset;
+    use super::{hevc_preset, watch_hevc_parent};
+    use crate::process::ProcessCancellationToken;
+
+    #[test]
+    fn eof_or_unexpected_data_cancels_the_cli_operation() -> anyhow::Result<()> {
+        for bytes in [Vec::new(), vec![1_u8]] {
+            let token = ProcessCancellationToken::new();
+            let worker = watch_hevc_parent(std::io::Cursor::new(bytes), token.clone())?;
+            worker.join().expect("monitor completed");
+            assert!(token.is_cancelled());
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn parent_pipe_lifetime_controls_the_operation() -> anyhow::Result<()> {
+        let token = ProcessCancellationToken::new();
+        let (reader, writer) = std::os::unix::net::UnixStream::pair()?;
+        let worker = watch_hevc_parent(reader, token.clone())?;
+        assert!(!token.is_cancelled());
+        drop(writer);
+        worker.join().expect("monitor observed close");
+        assert!(token.is_cancelled());
+        Ok(())
+    }
 
     #[test]
     fn preset_is_one_bounded_typed_document() {

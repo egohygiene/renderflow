@@ -134,3 +134,17 @@ An abrupt kill, host shutdown or I/O failure can leave private staging files.
 Inspect the chosen destination before retrying. If publication already
 happened, keep the file for reconciliation. No cancellation result authorizes
 deletion or replacement of that file.
+
+### Supervised CLI cancellation
+
+Standalone use keeps the existing Ctrl-C handler. A process supervisor can
+set `RENDERFLOW_HEVC_PARENT_PIPE=1` for the HEVC CLI child only and give it
+an empty, private stdin pipe. Keep the write end open until the child has
+exited. Closing the last writer requests cancellation through the same
+token as Ctrl-C, even when the child inherits a blocked signal mask. Any
+input byte or read error also requests cancellation. No media, control
+commands or credentials travel over the pipe. A terminal is rejected.
+
+The supervisor should wait for cooperative cleanup before forced termination.
+The child can already have published when cancellation arrives. Inspect the
+result as described above. Library callers keep supplying their own token.
