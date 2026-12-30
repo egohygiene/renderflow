@@ -281,3 +281,35 @@ fn reject_unsupported_mapping_before_encoding() -> Result<()> {
     assert!(inspect::admit(&serde_json::from_value(input)?, software(), false).is_err());
     Ok(())
 }
+
+#[test]
+fn v2_is_opt_in_and_serializes_actual_comparisons() -> Result<()> {
+    let source = serde_json::from_value(probe(false))?;
+    let mut changed = probe(true);
+    changed["packets"][1]["pts_time"] = json!("0.0005");
+    let target = serde_json::from_value(changed)?;
+    inspect::admit(&source, software(), false)?;
+    inspect::admit(&target, software(), true)?;
+    let (frames, measurements) = inspect::measure(&source, &target)?;
+    let receipt = CandidateCheck {
+        schema:"renderflow.hevc-export/v1", preset:software(), ffmpeg:"ffmpeg".into(),
+        ffprobe:"ffprobe".into(), ffmpeg_sha256:"a".repeat(64), ffprobe_sha256:"b".repeat(64),
+        source:"/source.mp4".into(), output:Some("/copy.mp4".into()),
+        checks:["container","faststart","hevc_hvc1","packet_timing","copied_streams","decode"],
+        source_sha256:"c".repeat(64), candidate_sha256:"d".repeat(64), argv_sha256:"e".repeat(64),
+        frames, streams:2, decoded_pixel_format:"yuv420p10le", published:true,
+    };
+    let v1 = serde_json::to_value(&receipt)?;
+    assert_eq!(v1.as_object().context("receipt")?.len(), 16);
+    let v2 = serde_json::to_value(detailed(receipt, measurements))?;
+    assert_eq!(v2.as_object().context("receipt")?.len(), 23);
+    assert_eq!(v2["schema"], "renderflow.hevc-export/v2");
+    assert_eq!(v2["fallback"], "none");
+    assert_eq!(v2["release_qualified"], false);
+    assert_eq!(v2["measurements"]["tracks"][1]["max_pts_delta_us"], 500);
+    assert_eq!(v2["measurements"]["tracks"][0]["source_codec"], "h264");
+    assert_eq!(v2["measurements"]["tracks"][0]["output_codec"], "hevc");
+    assert_eq!(v2["measurements"]["width"], 1280);
+    assert_eq!(v2["measurements"]["color_primaries"], "bt709");
+    Ok(())
+}
