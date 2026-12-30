@@ -934,6 +934,19 @@ impl From<VideoPresetArgument> for HandBrakePreset {
 
 #[derive(Subcommand)]
 pub enum VideoCommands {
+    /// Export a validated HEVC MP4 to a new local filename.
+    EncodeHevc {
+        #[arg(long, value_name = "ABSOLUTE_MP4")]
+        input: String,
+        #[arg(long, value_name = "NEW_ABSOLUTE_MP4")]
+        output: String,
+        #[arg(long, value_name = "SHA256")]
+        expect_source_sha256: String,
+        #[arg(long, value_name = "JSON")]
+        preset_json: String,
+        #[arg(long, default_value = "json", value_parser = ["json"])]
+        format: String,
+    },
     /// Encode, inspect and discard a whole-file MP4 using one HEVC preset.
     CheckHevc {
         #[arg(long, value_name = "ABSOLUTE_MP4")]

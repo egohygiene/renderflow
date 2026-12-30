@@ -1,5 +1,5 @@
 //! Bounded whole-file HEVC candidate checks for Flow preset v1.
-//! Authority stops at a disposable candidate. This API never publishes an output.
+//! A diagnostic always discards its candidate. Only an explicit export can keep a local MP4.
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, time::Duration};
@@ -8,6 +8,7 @@ use crate::process::{ProcessCancellationToken, ProcessExecutor, ProcessNetworkPo
 use crate::toolchain::ToolRegistry;
 
 mod inspect;
+mod local;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "id", deny_unknown_fields)]
@@ -112,6 +113,11 @@ pub struct CandidateCheck {
     pub preset: Preset,
     pub ffmpeg: String,
     pub ffprobe: String,
+    pub ffmpeg_sha256: String,
+    pub ffprobe_sha256: String,
+    pub source: std::path::PathBuf,
+    pub output: Option<std::path::PathBuf>,
+    pub checks: [&'static str; 6],
     pub source_sha256: String,
     pub candidate_sha256: String,
     pub argv_sha256: String,
@@ -124,6 +130,20 @@ pub struct CandidateCheck {
 /// Exercise one approved route on a local file. The caller supplies no process arguments.
 /// Both success and failure discard the candidate. No release or host-wide qualification.
 pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
+    execute(source, preset, None, cancel)
+}
+
+/// Retain one validated MP4 without replacing any existing name. The expected
+/// digest must come from the explicitly selected source.
+pub fn encode_file(source: &Path, output: &Path, expected: &str, preset: Preset,
+                   cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
+    ensure!(expected.len() == 64 && expected.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+        "expected lowercase source SHA-256");
+    execute(source, preset, Some((output, expected)), cancel)
+}
+
+fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
+           cancel: &ProcessCancellationToken) -> Result<CandidateCheck> {
     ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
     let encoder = preset.encoder()?;
     if matches!(preset, Preset::Mac { .. }) && !cfg!(target_os = "macos") {
@@ -132,7 +152,21 @@ pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellati
     ensure!(source.is_absolute() && fs::canonicalize(source)? == source, "canonical source required");
     ensure!(source.extension().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case("mp4")), "MP4 required");
     inspect::container(source, false)?;
-    let original = super::handbrake::sha256_file(source)?.value;
+    let original = local::regular_digest(source)?;
+    let work = if let Some((output, expected)) = export {
+        ensure!(original == expected, "source differs from approved digest");
+        tempfile::tempdir_in(local::destination(output)?)?
+    } else {
+        tempfile::tempdir()?
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(work.path(), fs::Permissions::from_mode(0o700))?;
+    }
+    let snapshot = work.path().join("source.mp4");
+    fs::copy(source, &snapshot)?;
+    ensure!(local::regular_digest(&snapshot)? == original, "source changed during snapshot");
     let tools = ToolRegistry::builtins().assess_ids_current(["tool.ffmpeg", "tool.ffprobe"]);
     let tool = |id: &str| -> Result<(String, String)> {
         let item = tools.get(id).context("missing video tool registry entry")?;
@@ -142,7 +176,9 @@ pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellati
     };
     let (ffmpeg, encoder_version) = tool("tool.ffmpeg")?;
     let (ffprobe, probe_version) = tool("tool.ffprobe")?;
-    let before = inspect::probe(&ffprobe, source, cancel)?;
+    let (ffmpeg, ffmpeg_sha256) = local::executable(&ffmpeg, &encoder_version, cancel)?;
+    let (ffprobe, ffprobe_sha256) = local::executable(&ffprobe, &probe_version, cancel)?;
+    let before = inspect::probe(&ffprobe, &snapshot, cancel)?;
     inspect::admit(&before, preset, false)?;
     let mut smoke = strings(&["-nostdin", "-v", "error", "-xerror", "-f", "lavfi", "-i",
         "color=size=320x240:rate=24", "-frames:v", "2"]);
@@ -150,27 +186,38 @@ pub fn check_candidate(source: &Path, preset: Preset, cancel: &ProcessCancellati
     smoke.extend(strings(&["-f", "null", "-"]));
     run(&ffmpeg, smoke, cancel, 45).context("requested HEVC encoder initialization failed, no fallback")?;
 
-    let work = tempfile::tempdir()?;
     let candidate = work.path().join("candidate.mp4");
-    let args = arguments(source, &candidate, preset)?;
+    let args = arguments(&snapshot, &candidate, preset)?;
     let argv_sha256 = crate::evidence::sha256_serialized(&args)?.value;
     run(&ffmpeg, args, cancel, 1800)?;
     inspect::container(&candidate, true)?;
+    let before_validation = local::regular_digest(&candidate)?;
     let after = inspect::probe(&ffprobe, &candidate, cancel)?;
     inspect::admit(&after, preset, true)?;
     let frames = inspect::compare(&before, &after)?;
     run(&ffmpeg, strings(&["-v", "error", "-nostdin", "-xerror", "-err_detect", "explode",
         "-protocol_whitelist", "file", "-f", "mov", "-i", path_text(&candidate)?,
         "-map", "0:v", "-map", "0:a?", "-f", "null", "-"]), cancel, 900)?;
-    ensure!(super::handbrake::sha256_file(source)?.value == original, "original changed");
-    let candidate_sha256 = super::handbrake::sha256_file(&candidate)?.value;
-    work.close()?;
+    let candidate_sha256 = local::regular_digest(&candidate)?;
+    ensure!(candidate_sha256 == before_validation, "candidate changed during validation");
+    ensure!(local::regular_digest(Path::new(&ffmpeg))? == ffmpeg_sha256
+        && local::regular_digest(Path::new(&ffprobe))? == ffprobe_sha256, "media tool changed");
+    ensure!(local::regular_digest(&snapshot)? == original && local::regular_digest(source)? == original,
+        "original or snapshot changed");
     ensure!(!cancel.is_cancelled(), "HEVC check cancelled");
+    let output = export.map(|(path, _)| path.to_owned());
+    if let Some(path) = &output {
+        local::publish(&candidate, path, &candidate_sha256, cancel)?;
+    }
+    work.close().context("staging cleanup failed, inspect the selected output before retry")?;
     Ok(CandidateCheck {
-        schema: "renderflow.hevc-candidate-check/v1", preset, ffmpeg: encoder_version,
+        schema: if output.is_some() { "renderflow.hevc-export/v1" } else { "renderflow.hevc-candidate-check/v1" },
+        preset, ffmpeg: encoder_version, ffmpeg_sha256, ffprobe_sha256,
+        source: source.to_owned(), output,
+        checks: ["container", "faststart", "hevc_hvc1", "packet_timing", "copied_streams", "decode"],
         ffprobe: probe_version, source_sha256: original, candidate_sha256, argv_sha256,
         frames, streams: before.streams.len(), decoded_pixel_format: preset.output_format(),
-        published: false,
+        published: export.is_some(),
     })
 }
 
