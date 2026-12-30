@@ -8,6 +8,7 @@ mod format;
 mod input_kind;
 mod multi_target;
 mod pathfinding;
+pub mod studio;
 pub mod renderers;
 mod transform_edge;
 
