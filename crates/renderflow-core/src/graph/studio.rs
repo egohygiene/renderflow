@@ -6,8 +6,9 @@ use super::{
     DerivativePathConstraints, DerivativePathError, DerivativePathEvidence,
     DerivativePathPolicy, Format, SelectedDerivativePath, TransformGraph,
 };
+use super::{MultiTargetDag, TransformPath};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Original<'a> {
@@ -26,10 +27,20 @@ pub struct Route {
 }
 
 #[derive(Debug, Serialize)]
+pub struct Group {
+    pub original: String,
+    pub execution_order: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct Preview {
     pub schema_version: &'static str,
     pub routes: Vec<Route>,
     pub unreachable: Vec<String>,
+    pub groups: Vec<Group>,
+    pub unshared_steps: usize,
+    pub unique_steps: usize,
+    pub avoided_steps: usize,
     pub execution_authorized: bool,
 }
 
@@ -80,8 +91,14 @@ impl TransformGraph {
             schema_version: "renderflow.studio-routes/v1",
             routes: Vec::new(),
             unreachable: Vec::new(),
+            groups: Vec::new(),
+            unshared_steps: 0,
+            unique_steps: 0,
+            avoided_steps: 0,
             execution_authorized: false,
         };
+        // Never coalesce two distinct originals, even with matching formats.
+        let mut paths: BTreeMap<&str, (Format, Vec<TransformPath>)> = BTreeMap::new();
         let mut ordered = targets.to_vec();
         ordered.sort_by_key(ToString::to_string);
         for target in ordered {
@@ -106,7 +123,24 @@ impl TransformGraph {
                 edges: winner.selected.path.steps.iter().map(derivative_edge_identity).collect(),
                 evidence: winner.selected.evidence,
             });
+            report.unshared_steps += winner.selected.path.steps.len();
+            paths.entry(winner.original.id)
+                .or_insert_with(|| (winner.original.format, Vec::new()))
+                .1.push(winner.selected.path);
         }
+        for (id, (source, selected)) in paths {
+            let dag = MultiTargetDag::from_selected_paths(source, &selected)
+                .map_err(|e| bad(&format!("incompatible routes for {id}: {e}")))?;
+            let order = dag.try_execution_order(source)
+                .map_err(|e| bad(&format!("invalid order for {id}: {e}")))?;
+            report.unique_steps += order.len();
+            report.groups.push(Group {
+                original: id.into(),
+                execution_order: order.into_iter().map(derivative_edge_identity).collect(),
+            });
+        }
+        report.avoided_steps = report.unshared_steps.checked_sub(report.unique_steps)
+            .ok_or_else(|| bad("execution order contains unselected steps"))?;
         Ok(report)
     }
 }
@@ -146,6 +180,21 @@ mod tests {
             assert_eq!(p.routes[1].evidence.hops, 0);
             assert!(!p.execution_authorized);
         }
+    }
+
+    #[test]
+    fn one_lossless_prefix_serves_two_encoders() {
+        let policy = DerivativePathPolicy::default();
+        let p = graph().studio_routes(&SOURCES, &[Format::Opus, Format::Mp3], &policy).unwrap();
+        assert_eq!((p.unshared_steps, p.unique_steps, p.avoided_steps), (4, 3, 1));
+        assert_eq!(p.groups.len(), 1);
+        let order = &p.groups[0].execution_order;
+        for route in &p.routes {
+            assert_eq!(route.edges[0], order[0]);
+            assert!(order[1..].contains(&route.edges[1]));
+        }
+        let q = graph().studio_routes(&SOURCES, &[Format::Mp3, Format::Opus], &policy).unwrap();
+        assert_eq!(serde_json::to_value(p).unwrap(), serde_json::to_value(q).unwrap());
     }
 
     #[test]
