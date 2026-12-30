@@ -934,6 +934,15 @@ impl From<VideoPresetArgument> for HandBrakePreset {
 
 #[derive(Subcommand)]
 pub enum VideoCommands {
+    /// Encode, inspect and discard a whole-file MP4 using one HEVC preset.
+    CheckHevc {
+        #[arg(long, value_name = "ABSOLUTE_MP4")]
+        input: String,
+        #[arg(long, value_name = "JSON")]
+        preset_json: String,
+        #[arg(long, default_value = "json", value_parser = ["json"])]
+        format: String,
+    },
     /// Print typed presets, ownership boundaries, and interchange contracts.
     Capabilities {
         #[arg(long, default_value = "text", value_name = "FORMAT")]
@@ -977,6 +986,27 @@ pub enum VideoCommands {
         #[arg(long, default_value = "text", value_name = "FORMAT")]
         format: String,
     },
+}
+
+#[cfg(test)]
+mod hevc_cli_tests {
+    use super::{Cli, Commands, VideoCommands};
+    use clap::Parser;
+
+    #[test]
+    fn diagnostic_uses_literal_paths_and_never_accepts_an_output() {
+        let args = [
+            "renderflow", "video", "check-hevc", "--input", "/tmp/a 夢.mp4",
+            "--preset-json", r#"{"id":"hevc-software-quality","version":1}"#,
+        ];
+        let cli = Cli::try_parse_from(args).unwrap();
+        assert!(matches!(cli.command, Some(Commands::Video {
+            subcommand: VideoCommands::CheckHevc { input, format, .. }
+        }) if input == "/tmp/a 夢.mp4" && format == "json"));
+        for extra in [["--output", "/tmp/other.mp4"], ["--format", "yaml"], ["--crf", "18"]] {
+            assert!(Cli::try_parse_from(args.into_iter().chain(extra)).is_err());
+        }
+    }
 }
 
 #[derive(Subcommand)]
