@@ -934,6 +934,13 @@ impl From<VideoPresetArgument> for HandBrakePreset {
 
 #[derive(Subcommand)]
 pub enum VideoCommands {
+    /// Initialize a single selected encoder on two generated frames, with no input file.
+    ProbeHevc {
+        #[arg(long, value_name = "JSON")]
+        preset_json: String,
+        #[arg(long, default_value = "json", value_parser = ["json"])]
+        format: String,
+    },
     /// Export a validated HEVC MP4 to a new local filename.
     EncodeHevc {
         #[arg(long, value_name = "ABSOLUTE_MP4")]
@@ -1005,6 +1012,16 @@ pub enum VideoCommands {
 mod hevc_cli_tests {
     use super::{Cli, Commands, VideoCommands};
     use clap::Parser;
+
+    #[test]
+    fn probe_cannot_take_media_or_an_arbitrary_argument() {
+        let args = ["renderflow", "video", "probe-hevc", "--preset-json",
+            r#"{"id":"hevc-software-quality","version":1}"#];
+        assert!(Cli::try_parse_from(args).is_ok());
+        for option in ["--input", "--output", "--crf", "--extra"] {
+            assert!(Cli::try_parse_from(args.into_iter().chain([option,"anything"])).is_err());
+        }
+    }
 
     #[test]
     fn diagnostic_uses_literal_paths_and_never_accepts_an_output() {

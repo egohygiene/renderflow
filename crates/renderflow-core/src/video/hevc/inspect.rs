@@ -61,6 +61,12 @@ struct Packet {
 }
 
 pub(super) fn probe(tool: &str, file: &Path, token: &ProcessCancellationToken) -> Result<Probe> {
+    probe_bounded(tool, file, token, 900)
+}
+
+pub(super) fn probe_bounded(
+    tool: &str, file: &Path, token: &ProcessCancellationToken, seconds: u64,
+) -> Result<Probe> {
     let args = strings(&[
         "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
         "-show_streams", "-show_chapters", "-show_format", "-count_frames",
@@ -68,7 +74,7 @@ pub(super) fn probe(tool: &str, file: &Path, token: &ProcessCancellationToken) -
         "packet=stream_index,pts_time,duration_time,data_hash:stream:stream_tags:stream_disposition:stream_side_data:chapter:format:format_tags",
         "-of", "json", "-i", path_text(file)?,
     ]);
-    Ok(serde_json::from_slice(&run(tool, args, token, 900)?)?)
+    Ok(serde_json::from_slice(&run(tool, args, token, seconds)?)?)
 }
 
 fn number(text: &Value) -> Result<u64> {

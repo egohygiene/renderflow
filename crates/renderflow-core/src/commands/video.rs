@@ -59,6 +59,13 @@ pub fn encode_hevc(input: &str, output: &str, expected: &str, preset_json: &str,
     emit(&result, format)
 }
 
+pub fn probe_hevc(preset_json: &str, format: &str) -> Result<()> {
+    anyhow::ensure!(format == "json", "HEVC readiness requires JSON");
+    let preset = hevc_preset(preset_json)?;
+    let token = hevc_cancellation()?;
+    emit(&crate::video::hevc::probe_encoder(preset, &token)?, format)
+}
+
 pub fn check_hevc(input: &str, preset_json: &str, format: &str) -> Result<()> {
     anyhow::ensure!(format == "json", "HEVC diagnostics require JSON");
     let preset = hevc_preset(preset_json)?;
