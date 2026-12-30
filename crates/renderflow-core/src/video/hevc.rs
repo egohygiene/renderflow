@@ -273,4 +273,7 @@ fn execute(source: &Path, preset: Preset, export: Option<(&Path, &str)>,
 }
 
 #[cfg(test)]
+mod native;
+
+#[cfg(test)]
 mod tests;
